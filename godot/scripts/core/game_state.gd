@@ -638,4 +638,4 @@ static func from_json_string(json_str: String, now_unix: float = -1.0) -> Dictio
 		if offline >= 2.0:
 			s.tick(offline)
 	s.last_saved_unix = now
-	return {"state": s, "offline_sec": int(offline), "recovered": true}
+	return {"state": s, "offline_sec": roundi(offline), "recovered": true}
