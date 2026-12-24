@@ -1,0 +1,4582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>桃源深处有人家 · 萝萝山单人版</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='28' fill='%23fbf5e7' stroke='%233c7c68' stroke-width='4'/><text x='32' y='43' font-size='32' text-anchor='middle'>🌸</text></svg>" />
+  <meta name="description" content="青绿国风田园经营单人游戏：在萝萝山耕种梯田、运转工坊、下厨招待食客、装扮庭院并与小萝卜人相伴。" />
+  <style>
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "PingFang SC", "Microsoft YaHei", serif;
+  background: #6c9455;
+}
+
+.taoyuan-app {
+  --paper: rgba(251, 245, 231, 0.94);
+  --paper-solid: #fbf5e7;
+  --paper-deep: #efe3c8;
+  --ink: #3c2b1e;
+  --ink-muted: #765c44;
+  --jade: #3c7c68;
+  --jade-dark: #2a5e4e;
+  --jade-soft: #e1f0e8;
+  --vermilion: #c94c3e;
+  --vermilion-soft: #fae5e1;
+  --gold: #c98a2c;
+  --gold-soft: #fdf2d4;
+  --border-warm: rgba(128, 95, 62, 0.34);
+  --shadow-soft: 0 8px 26px rgba(42, 30, 18, 0.18);
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* ---------- Top HUD ---------- */
+.hud-top {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 20;
+  flex-wrap: wrap;
+}
+
+.hud-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+}
+
+.scroll-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1.5px solid var(--border-warm);
+  box-shadow: 0 4px 12px rgba(42, 30, 18, 0.14);
+  backdrop-filter: blur(6px);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 7px;
+}
+
+.seal-lv {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--vermilion);
+  color: #fff9ef;
+  font-weight: 700;
+  font-size: 12px;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 245, 224, 0.55);
+}
+
+.lv-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 76px;
+}
+
+.lv-title {
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.1;
+}
+
+.xp-track {
+  width: 82px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(120, 88, 56, 0.2);
+  overflow: hidden;
+}
+
+.xp-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #56a57a, #8bc471);
+  transition: width 0.3s ease;
+}
+
+.stat-val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-sub {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-warm);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(42, 30, 18, 0.12);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.icon-btn:hover {
+  background: #fffaf0;
+  transform: translateY(-1px);
+}
+
+.icon-btn:active {
+  transform: scale(0.96);
+}
+
+.icon-btn.active {
+  background: var(--jade);
+  color: #fffaf0;
+  border-color: var(--jade-dark);
+}
+
+/* ---------- Decorate Mode Floating Banner ---------- */
+.deco-banner {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: var(--paper);
+  border: 1.5px solid rgba(196, 138, 44, 0.55);
+  box-shadow: var(--shadow-soft);
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+}
+
+.deco-banner.open {
+  display: flex;
+}
+
+.deco-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-warm);
+  background: #fffcf4;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.deco-chip.selected {
+  background: var(--jade);
+  color: #fffdf7;
+  border-color: var(--jade-dark);
+}
+
+.deco-chip.locked {
+  opacity: 0.52;
+}
+
+.deco-chip.danger.selected {
+  background: var(--vermilion);
+  border-color: #9e3529;
+  color: #fff;
+}
+
+/* ---------- Bottom Dock ---------- */
+.hud-bottom {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 20;
+  flex-wrap: wrap;
+}
+
+.dock-panel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 20px;
+  background: var(--paper);
+  border: 1.5px solid var(--border-warm);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.seed-pill {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  padding: 5px 8px;
+  border-radius: 13px;
+  border: 1.5px solid transparent;
+  background: rgba(235, 222, 195, 0.55);
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  flex-shrink: 0;
+}
+
+.seed-pill:hover {
+  background: rgba(246, 236, 212, 0.95);
+  transform: translateY(-1px);
+}
+
+.seed-pill.selected {
+  background: var(--jade-soft);
+  border-color: var(--jade);
+  box-shadow: 0 2px 8px rgba(60, 124, 104, 0.2);
+}
+
+.seed-pill.locked {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.seed-icon {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.seed-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.seed-cost {
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.1;
+}
+
+.harvest-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 13px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(186, 125, 36, 0.55);
+  background: linear-gradient(180deg, #fce8ad, #edc366);
+  color: #5b3714;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 3px 8px rgba(170, 114, 28, 0.22);
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.harvest-all-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+}
+
+.harvest-all-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.nav-btn {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  border: 1.5px solid transparent;
+  background: rgba(235, 222, 195, 0.5);
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.13s ease;
+  flex-shrink: 0;
+}
+
+.nav-btn:hover {
+  background: #fffaf0;
+  transform: translateY(-1px);
+}
+
+.nav-btn.active {
+  background: var(--jade);
+  color: #fffdf7;
+  border-color: var(--jade-dark);
+}
+
+.nav-btn-icon {
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+.nav-btn-label {
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.badge-dot {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--vermilion);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.badge-dot.show {
+  display: inline-flex;
+}
+
+/* ---------- Modal Drawer ---------- */
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(34, 26, 18, 0.42);
+  backdrop-filter: blur(3px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 40;
+}
+
+.modal-backdrop.open {
+  display: flex;
+}
+
+.scroll-modal {
+  width: min(620px, 100%);
+  max-height: min(82vh, 640px);
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-solid);
+  border: 2px solid #96724c;
+  border-radius: 20px;
+  box-shadow: 0 18px 46px rgba(26, 18, 12, 0.36);
+  overflow: hidden;
+  animation: modalPop 0.16s ease-out;
+}
+
+@keyframes modalPop {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 18px;
+  background: linear-gradient(180deg, #f3e7ce, #ead9b8);
+  border-bottom: 1.5px solid var(--border-warm);
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-warm);
+  background: #fbf5e7;
+  color: var(--ink);
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-close:hover {
+  background: var(--vermilion-soft);
+  color: var(--vermilion);
+}
+
+.modal-body {
+  padding: 14px 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.section-hint {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(225, 240, 232, 0.7);
+  border: 1px solid rgba(60, 124, 104, 0.25);
+  color: #2c5a4b;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+}
+
+.item-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fffdf6;
+  border: 1.5px solid var(--border-warm);
+}
+
+.item-card.highlight {
+  border-color: var(--jade);
+  background: #f6fbf7;
+}
+
+.item-card.locked {
+  opacity: 0.65;
+  background: #f5efe0;
+}
+
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-name {
+  font-weight: 700;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-desc {
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.req-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.req-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: #f4ead4;
+  color: var(--ink);
+}
+
+.req-tag.ok {
+  background: var(--jade-soft);
+  color: var(--jade-dark);
+}
+
+.req-tag.miss {
+  background: var(--vermilion-soft);
+  color: var(--vermilion);
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-radius: 11px;
+  border: 1.5px solid transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--jade);
+  color: #fffdf8;
+  border-color: var(--jade-dark);
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.btn-gold {
+  background: linear-gradient(180deg, #f7d98b, #e3b24c);
+  color: #543211;
+  border-color: #b78028;
+}
+
+.btn-outline {
+  background: #fffcf4;
+  color: var(--ink);
+  border-color: var(--border-warm);
+}
+
+.btn-danger {
+  background: var(--vermilion-soft);
+  color: var(--vermilion);
+  border-color: rgba(201, 76, 62, 0.4);
+}
+
+.tab-strip {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--border-warm);
+  padding-bottom: 8px;
+}
+
+.tab-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-warm);
+  background: #f5ebd5;
+  color: var(--ink-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: var(--jade);
+  border-color: var(--jade-dark);
+  color: #fff;
+}
+
+/* ---------- Toast ---------- */
+.toast-stack {
+  position: absolute;
+  bottom: 98px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 60;
+}
+
+.toast {
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(58, 42, 28, 0.9);
+  color: #fff8ea;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  animation: toastIn 0.18s ease-out;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Compact Mobile Tuning ---------- */
+@media (max-width: 680px) {
+  .hud-top {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+  }
+  .scroll-pill {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+  .hud-bottom {
+    bottom: 6px;
+    left: 6px;
+    right: 6px;
+    gap: 6px;
+  }
+  .dock-panel {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 6px 8px;
+  }
+  .card-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+  </style>
+</head>
+<body>
+  <div class="taoyuan-app">
+    <canvas id="game-canvas" aria-label="桃源深处有人家互动山村画卷"></canvas>
+
+    <!-- Top Status HUD -->
+    <header class="hud-top">
+      <div class="hud-group">
+        <div class="scroll-pill level-badge" title="桃源等级与经验">
+          <span class="seal-lv" id="hud-level-seal">Lv.1</span>
+          <div class="lv-meta">
+            <span class="lv-title">萝萝山</span>
+            <div class="xp-track"><div class="xp-fill" id="hud-xp-fill"></div></div>
+          </div>
+          <span class="stat-sub" id="hud-xp-text">0/55</span>
+        </div>
+        <div class="scroll-pill" title="铜钱">
+          <span>🪙</span>
+          <span class="stat-val" id="hud-coins">55</span>
+          <span class="stat-sub">文</span>
+        </div>
+        <div class="scroll-pill" title="庭院舒适度：越高订单铜钱加成越高">
+          <span>🌸</span>
+          <span class="stat-val" id="hud-comfort">33</span>
+          <span class="stat-sub" id="hud-comfort-bonus">+5%</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="scroll-pill">
+          <span>🌤️</span>
+          <span id="hud-shichen">第1日 · 辰时</span>
+        </div>
+        <button class="icon-btn" id="btn-speed" title="切换时光流速">1x</button>
+        <button class="icon-btn" id="btn-mute" title="开关音效">🔊</button>
+        <button class="icon-btn" id="btn-settings" title="手记与存档">📜</button>
+      </div>
+    </header>
+
+    <!-- Courtyard Decorate Floating Bar -->
+    <div class="deco-banner" id="deco-banner" role="toolbar" aria-label="庭院装扮栏"></div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+    <!-- Bottom Action Dock -->
+    <footer class="hud-bottom">
+      <div class="dock-panel" aria-label="耕种工具与种子栏">
+        <button class="harvest-all-btn" id="btn-harvest-all">🌾 一键收割</button>
+        <div id="seed-bar" style="display:flex;gap:6px;align-items:center;"></div>
+      </div>
+
+      <nav class="dock-panel" aria-label="桃源功能栏">
+        <button class="nav-btn" id="nav-workshop">
+          <span class="badge-dot" id="badge-workshop">0</span>
+          <span class="nav-btn-icon">⚙️</span>
+          <span class="nav-btn-label">工坊</span>
+        </button>
+        <button class="nav-btn" id="nav-kitchen">
+          <span class="badge-dot" id="badge-kitchen">!</span>
+          <span class="nav-btn-icon">🍳</span>
+          <span class="nav-btn-label">灶台</span>
+        </button>
+        <button class="nav-btn" id="nav-orders">
+          <span class="badge-dot" id="badge-orders">0</span>
+          <span class="nav-btn-icon">📮</span>
+          <span class="nav-btn-label">订单</span>
+        </button>
+        <button class="nav-btn" id="nav-deco">
+          <span class="nav-btn-icon">🌸</span>
+          <span class="nav-btn-label">装扮</span>
+        </button>
+        <button class="nav-btn" id="nav-bag">
+          <span class="nav-btn-icon">🎒</span>
+          <span class="nav-btn-label">仓房</span>
+        </button>
+      </nav>
+    </footer>
+
+    <!-- Paper-Scroll Modal Dialog -->
+    <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true">
+      <div class="scroll-modal">
+        <div class="modal-header">
+          <h2 class="modal-title" id="modal-title">桃源手记</h2>
+          <button class="modal-close" id="modal-close" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+(function (root) {
+  'use strict';
+
+  const CROPS = {
+    wheat: {
+      id: 'wheat',
+      name: '小麦',
+      icon: '🌾',
+      growTime: 12,
+      seedCost: 2,
+      sellPrice: 6,
+      yieldCount: 2,
+      xp: 4,
+      unlockLevel: 1,
+      color: '#E2B74B',
+      stalkColor: '#8CA852',
+      desc: '金黄饱满，可磨成细腻面粉'
+    },
+    cabbage: {
+      id: 'cabbage',
+      name: '小白菜',
+      icon: '🥬',
+      growTime: 16,
+      seedCost: 4,
+      sellPrice: 10,
+      yieldCount: 2,
+      xp: 6,
+      unlockLevel: 1,
+      color: '#7BC06B',
+      stalkColor: '#4E8C44',
+      desc: '水灵脆嫩，清炒腌渍皆相宜'
+    },
+    rice: {
+      id: 'rice',
+      name: '水稻',
+      icon: '🌾',
+      growTime: 22,
+      seedCost: 6,
+      sellPrice: 15,
+      yieldCount: 2,
+      xp: 9,
+      unlockLevel: 2,
+      color: '#DFCA6E',
+      stalkColor: '#6D9E4C',
+      desc: '山泉灌溉，煮饭米香四溢'
+    },
+    soybean: {
+      id: 'soybean',
+      name: '黄豆',
+      icon: '🫘',
+      growTime: 26,
+      seedCost: 8,
+      sellPrice: 19,
+      yieldCount: 2,
+      xp: 12,
+      unlockLevel: 2,
+      color: '#C8A858',
+      stalkColor: '#5B8D47',
+      desc: '粒大油润，点浆做豆腐的上品'
+    },
+    sugarcane: {
+      id: 'sugarcane',
+      name: '甘蔗',
+      icon: '🎋',
+      growTime: 34,
+      seedCost: 12,
+      sellPrice: 28,
+      yieldCount: 2,
+      xp: 16,
+      unlockLevel: 3,
+      color: '#73AC5E',
+      stalkColor: '#497A3E',
+      desc: '清甜多汁，熬煮古法红糖'
+    },
+    peach: {
+      id: 'peach',
+      name: '仙桃',
+      icon: '🍑',
+      growTime: 46,
+      seedCost: 18,
+      sellPrice: 44,
+      yieldCount: 2,
+      xp: 24,
+      unlockLevel: 4,
+      color: '#F2939B',
+      stalkColor: '#7A5448',
+      desc: '萝萝山灵果，可酿十里桃花酿'
+    }
+  };
+
+  const CROP_ORDER = ['wheat', 'cabbage', 'rice', 'soybean', 'sugarcane', 'peach'];
+
+  const WORKSHOPS = {
+    mill: {
+      id: 'mill',
+      name: '石磨坊',
+      icon: '⚙️',
+      unlockLevel: 1,
+      unlockCost: 0,
+      productId: 'flour',
+      productName: '面粉',
+      productIcon: '🥟',
+      inputs: { wheat: 2 },
+      duration: 12,
+      yieldCount: 1,
+      sellPrice: 20,
+      xp: 10,
+      desc: '细细石磨，将小麦碾作雪白面粉'
+    },
+    pickle: {
+      id: 'pickle',
+      name: '腌菜缸',
+      icon: '🏺',
+      unlockLevel: 2,
+      unlockCost: 45,
+      productId: 'pickle',
+      productName: '酸白菜',
+      productIcon: '🥗',
+      inputs: { cabbage: 2 },
+      duration: 15,
+      yieldCount: 1,
+      sellPrice: 32,
+      xp: 13,
+      desc: '山泉老卤腌制，酸香开胃'
+    },
+    tofu: {
+      id: 'tofu',
+      name: '豆腐坊',
+      icon: '🧈',
+      unlockLevel: 2,
+      unlockCost: 65,
+      productId: 'tofu',
+      productName: '嫩豆腐',
+      productIcon: '🧈',
+      inputs: { soybean: 2 },
+      duration: 18,
+      yieldCount: 1,
+      sellPrice: 52,
+      xp: 18,
+      desc: '石膏慢点，入口如云朵般细嫩'
+    },
+    sugar: {
+      id: 'sugar',
+      name: '制糖坊',
+      icon: '🍯',
+      unlockLevel: 3,
+      unlockCost: 110,
+      productId: 'brown_sugar',
+      productName: '古法红糖',
+      productIcon: '🍯',
+      inputs: { sugarcane: 2 },
+      duration: 22,
+      yieldCount: 1,
+      sellPrice: 72,
+      xp: 24,
+      desc: '柴火慢熬甘蔗汁，焦甜暖胃'
+    }
+  };
+
+  const WORKSHOP_ORDER = ['mill', 'pickle', 'tofu', 'sugar'];
+
+  const RECIPES = {
+    stir_fry_cabbage: {
+      id: 'stir_fry_cabbage',
+      name: '清炒小白菜',
+      icon: '🥬',
+      unlockLevel: 1,
+      inputs: { cabbage: 2 },
+      sellPrice: 30,
+      xp: 12,
+      desc: '脆嫩翠绿，最家常的田园清香'
+    },
+    flatbread: {
+      id: 'flatbread',
+      name: '麦香葱油饼',
+      icon: '🫓',
+      unlockLevel: 1,
+      inputs: { flour: 1, wheat: 1 },
+      sellPrice: 38,
+      xp: 16,
+      desc: '外酥里软，出锅香气飘半山'
+    },
+    egg_fried_rice: {
+      id: 'egg_fried_rice',
+      name: '田园菜炒饭',
+      icon: '🍛',
+      unlockLevel: 2,
+      inputs: { rice: 2, cabbage: 1 },
+      sellPrice: 56,
+      xp: 22,
+      desc: '米粒金黄松散，萝萝最爱吃'
+    },
+    mapo_tofu: {
+      id: 'mapo_tofu',
+      name: '山家酸菜豆腐',
+      icon: '🍲',
+      unlockLevel: 2,
+      inputs: { tofu: 1, pickle: 1 },
+      sellPrice: 105,
+      xp: 34,
+      desc: '鲜酸滚烫，配米饭能吃三大碗'
+    },
+    sweet_rice_cake: {
+      id: 'sweet_rice_cake',
+      name: '红糖桂花糕',
+      icon: '🍡',
+      unlockLevel: 3,
+      inputs: { rice: 2, brown_sugar: 1 },
+      sellPrice: 135,
+      xp: 44,
+      desc: '软糯清甜，点缀秋日桂香'
+    },
+    peach_wine: {
+      id: 'peach_wine',
+      name: '十里桃花酿',
+      icon: '🍶',
+      unlockLevel: 4,
+      inputs: { peach: 2, brown_sugar: 1 },
+      sellPrice: 210,
+      xp: 68,
+      desc: '萝萝山镇山佳酿，清冽回甘'
+    }
+  };
+
+  const RECIPE_ORDER = [
+    'stir_fry_cabbage',
+    'flatbread',
+    'egg_fried_rice',
+    'mapo_tofu',
+    'sweet_rice_cake',
+    'peach_wine'
+  ];
+
+  const DECORATIONS = {
+    peach_tree: {
+      id: 'peach_tree',
+      name: '夭夭桃树',
+      icon: '🌸',
+      cost: 40,
+      comfort: 15,
+      unlockLevel: 1,
+      desc: '春风吹过，枝头落英缤纷'
+    },
+    bamboo: {
+      id: 'bamboo',
+      name: '清风翠竹',
+      icon: '🎋',
+      cost: 35,
+      comfort: 12,
+      unlockLevel: 1,
+      desc: '竹影摇曳，山间清雅之致'
+    },
+    stone_lantern: {
+      id: 'stone_lantern',
+      name: '青苔石灯',
+      icon: '🏮',
+      cost: 50,
+      comfort: 18,
+      unlockLevel: 1,
+      desc: '入夜点亮暖黄烛火，照亮石阶'
+    },
+    red_lantern: {
+      id: 'red_lantern',
+      name: '朱红灯架',
+      icon: '🧧',
+      cost: 70,
+      comfort: 24,
+      unlockLevel: 2,
+      desc: '暖意融融，庭院更有烟火气'
+    },
+    lotus_pond: {
+      id: 'lotus_pond',
+      name: '荷风莲池',
+      icon: '🪷',
+      cost: 115,
+      comfort: 38,
+      unlockLevel: 2,
+      desc: '碧叶浮水，红莲初绽引锦鲤'
+    },
+    swing: {
+      id: 'swing',
+      name: '桃木秋千',
+      icon: '🪵',
+      cost: 145,
+      comfort: 48,
+      unlockLevel: 3,
+      desc: '小萝卜人最爱在此荡悠悠'
+    },
+    pavilion: {
+      id: 'pavilion',
+      name: '青瓦凉亭',
+      icon: '🏯',
+      cost: 220,
+      comfort: 75,
+      unlockLevel: 4,
+      desc: '倚栏烹茶，静赏云海青山'
+    }
+  };
+
+  const DECORATION_ORDER = [
+    'peach_tree',
+    'bamboo',
+    'stone_lantern',
+    'red_lantern',
+    'lotus_pond',
+    'swing',
+    'pavilion'
+  ];
+
+  const RADISHES = [
+    {
+      id: 'gengtian',
+      name: '耕田萝',
+      title: '梯田小能手',
+      unlockLevel: 1,
+      unlockComfort: 0,
+      accessory: 'straw_hat',
+      cheekColor: '#F29A9A',
+      lines: [
+        '哼哧哼哧，今天的泥土真松软萝卜~',
+        '浇过山泉水的庄稼长得飞快哦！',
+        '麦穗黄澄澄的，看着就开心萝卜~',
+        '丰收之后能多吃两个葱油饼吗？'
+      ]
+    },
+    {
+      id: 'zuofan',
+      name: '掌勺萝',
+      title: '农家小厨神',
+      unlockLevel: 1,
+      unlockComfort: 0,
+      accessory: 'chef_band',
+      cheekColor: '#F59E8E',
+      lines: [
+        '灶火旺旺的，快来做道拿手好菜吧！',
+        '闻到香味了吗？那是桃源的烟火气~',
+        '柴火慢炖，心急可吃不到热豆腐萝卜！',
+        '山下的客人都惦记咱们的葱油饼呢~'
+      ]
+    },
+    {
+      id: 'chanzui',
+      name: '馋嘴萝',
+      title: '试吃小团子',
+      unlockLevel: 2,
+      unlockComfort: 35,
+      accessory: 'bib',
+      cheekColor: '#F78DA7',
+      lines: [
+        '咕噜咕噜…桂花糕什么时候出锅呀？',
+        '我只是帮忙闻一闻香不香，才没偷吃！',
+        '酸菜豆腐汤配大米饭，天下第一萝卜~',
+        '听说桃花酿甜甜的，能尝一小滴吗？'
+      ]
+    },
+    {
+      id: 'dadun',
+      name: '打盹萝',
+      title: '午睡鉴赏家',
+      unlockLevel: 3,
+      unlockComfort: 75,
+      accessory: 'leaf_cap',
+      cheekColor: '#F3A6A0',
+      lines: [
+        '呼噜…桃树荫下最适合晒太阳了…',
+        '云朵飘得好慢呀，我们也慢一点吧~',
+        '别叫我，我正在梦里帮大家收庄稼萝卜…',
+        '山风轻轻吹，叶子都跟着摇晃呢~'
+      ]
+    },
+    {
+      id: 'banyun',
+      name: '邮差萝',
+      title: '蒲公英跑腿',
+      unlockLevel: 4,
+      unlockComfort: 120,
+      accessory: 'scarf',
+      cheekColor: '#F49992',
+      lines: [
+        '山下的蒲公英订单我都背上来啦！',
+        '货郎叔叔夸咱们萝萝山越来越热闹啦~',
+        '风吹蒲公英，好运飘满整座山头！',
+        '背篓虽小，装着满满的桃源心意萝卜~'
+      ]
+    },
+    {
+      id: 'guanhua',
+      name: '观花萝',
+      title: '赏景小雅士',
+      unlockLevel: 5,
+      unlockComfort: 180,
+      accessory: 'flower',
+      cheekColor: '#F69AB3',
+      lines: [
+        '一片桃花瓣正好落在我头顶叶子上啦~',
+        '有山有水有良田，真是好桃源！',
+        '夜里石灯亮起来的时候，庭院最温柔啦~',
+        '在凉亭里听风看雨，一待就是半天萝卜~'
+      ]
+    }
+  ];
+
+  const VILLAGERS = [
+    { id: 'zhu', name: '朱敬儒', role: '山脚教书先生', greeting: '清风徐来，特来求购些山间鲜物。' },
+    { id: 'huolang', name: '货郎', role: '摇鼓走村货郎', greeting: '叮咚叮咚！山下乡亲都抢着要萝萝山的特产！' },
+    { id: 'chunhua', name: '春花', role: '桃溪绣娘', greeting: '忙完针线活，最想尝一口山上的热饭菜。' },
+    { id: 'zhang', name: '张大爷', role: '江畔老渔翁', greeting: '刚收了渔网，换点山货回家下酒喽！' },
+    { id: 'xiaoyu', name: '小渔', role: '采药童子', greeting: '顺路采药经过，师父托我带些桃源点心回去！' },
+    { id: 'jushi', name: '青溪居士', role: '云游琴客', greeting: '闻得桃花与炊烟之香，不请自来叨扰一顿。' }
+  ];
+
+  const PLOT_UNLOCK_COSTS = [
+    0, 0, 0, 0, 0, 0, // plots 0-5 unlocked at start
+    30, 55, 85, 120, 170, 230 // plots 6-11 unlockable
+  ];
+
+  const PLOT_UNLOCK_LEVELS = [
+    1, 1, 1, 1, 1, 1,
+    1, 2, 2, 3, 4, 5
+  ];
+
+  // XP required to reach level (index = level - 1)
+  const LEVEL_XP = [0, 55, 140, 270, 450, 700, 1020, 1450];
+  const LEVEL_REWARDS = [0, 40, 70, 110, 160, 220, 300, 420];
+
+  const COURTYARD_COLS = 6;
+  const COURTYARD_ROWS = 4;
+
+  // Build unified item registry for warehouse display & order generation
+  const ITEMS = {};
+  CROP_ORDER.forEach(function (id) {
+    const c = CROPS[id];
+    ITEMS[id] = { id: c.id, name: c.name, icon: c.icon, category: 'crop', sellPrice: c.sellPrice, unlockLevel: c.unlockLevel };
+  });
+  WORKSHOP_ORDER.forEach(function (wid) {
+    const w = WORKSHOPS[wid];
+    ITEMS[w.productId] = {
+      id: w.productId,
+      name: w.productName,
+      icon: w.productIcon,
+      category: 'craft',
+      sellPrice: w.sellPrice,
+      unlockLevel: w.unlockLevel
+    };
+  });
+  RECIPE_ORDER.forEach(function (rid) {
+    const r = RECIPES[rid];
+    ITEMS[rid] = { id: r.id, name: r.name, icon: r.icon, category: 'dish', sellPrice: r.sellPrice, unlockLevel: r.unlockLevel };
+  });
+
+  const DATA = {
+    CROPS: CROPS,
+    CROP_ORDER: CROP_ORDER,
+    WORKSHOPS: WORKSHOPS,
+    WORKSHOP_ORDER: WORKSHOP_ORDER,
+    RECIPES: RECIPES,
+    RECIPE_ORDER: RECIPE_ORDER,
+    DECORATIONS: DECORATIONS,
+    DECORATION_ORDER: DECORATION_ORDER,
+    RADISHES: RADISHES,
+    VILLAGERS: VILLAGERS,
+    PLOT_UNLOCK_COSTS: PLOT_UNLOCK_COSTS,
+    PLOT_UNLOCK_LEVELS: PLOT_UNLOCK_LEVELS,
+    LEVEL_XP: LEVEL_XP,
+    LEVEL_REWARDS: LEVEL_REWARDS,
+    COURTYARD_COLS: COURTYARD_COLS,
+    COURTYARD_ROWS: COURTYARD_ROWS,
+    ITEMS: ITEMS,
+    MAX_OFFLINE_SECONDS: 4 * 3600,
+    WORKSHOP_MAX_QUEUE: 3,
+    WATER_SPEED_MULTIPLIER: 1.65,
+    DAY_LENGTH_SECONDS: 240
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = DATA;
+  }
+  root.TaoyuanData = DATA;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+(function (root) {
+  'use strict';
+
+  const Data =
+    typeof module !== 'undefined' && module.exports
+      ? require('./data.js')
+      : root.TaoyuanData;
+
+  const SAVE_VERSION = 1;
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function nextRandom(state) {
+    // Simple deterministic LCG so tests can seed cleanly
+    state._rng = ((state._rng * 1664525 + 1013904223) >>> 0);
+    return state._rng / 4294967296;
+  }
+
+  function pickOne(state, arr) {
+    return arr[Math.floor(nextRandom(state) * arr.length) % arr.length];
+  }
+
+  function addItem(state, itemId, count) {
+    if (!count || count <= 0) return;
+    state.inventory[itemId] = (state.inventory[itemId] || 0) + count;
+  }
+
+  function hasItems(state, reqs) {
+    const keys = Object.keys(reqs);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if ((state.inventory[k] || 0) < reqs[k]) return false;
+    }
+    return true;
+  }
+
+  function consumeItems(state, reqs) {
+    if (!hasItems(state, reqs)) return false;
+    const keys = Object.keys(reqs);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      state.inventory[k] = (state.inventory[k] || 0) - reqs[k];
+      if (state.inventory[k] <= 0) delete state.inventory[k];
+    }
+    return true;
+  }
+
+  function computeComfort(state) {
+    let total = 0;
+    for (let i = 0; i < state.decorations.length; i++) {
+      const def = Data.DECORATIONS[state.decorations[i].type];
+      if (def) total += def.comfort;
+    }
+    return total;
+  }
+
+  function getComfortBonusRate(state) {
+    const comfort = computeComfort(state);
+    // +5% per 20 comfort, capped at +60%
+    return Math.min(0.6, Math.floor(comfort / 20) * 0.05);
+  }
+
+  function getUnlockedRadishes(state) {
+    const comfort = computeComfort(state);
+    return Data.RADISHES.filter(function (r) {
+      return state.level >= r.unlockLevel || (r.unlockComfort > 0 && comfort >= r.unlockComfort);
+    });
+  }
+
+  function syncRadishUnlocks(state) {
+    const unlocked = getUnlockedRadishes(state);
+    const newlyUnlocked = [];
+    for (let i = 0; i < unlocked.length; i++) {
+      const r = unlocked[i];
+      if (!state.radishState[r.id]) {
+        state.radishState[r.id] = { affection: 1, lastPetAt: 0 };
+        newlyUnlocked.push(r);
+      }
+    }
+    return newlyUnlocked;
+  }
+
+  function getXpForNextLevel(level) {
+    if (level >= Data.LEVEL_XP.length) return null;
+    return Data.LEVEL_XP[level];
+  }
+
+  function addXp(state, amount) {
+    if (!amount || amount <= 0) return [];
+    state.xp += amount;
+    const levelUps = [];
+    while (state.level < Data.LEVEL_XP.length && state.xp >= Data.LEVEL_XP[state.level]) {
+      state.level += 1;
+      const coinGift = Data.LEVEL_REWARDS[state.level - 1] || 50;
+      state.coins += coinGift;
+      const newRadishes = syncRadishUnlocks(state);
+      levelUps.push({
+        level: state.level,
+        coinGift: coinGift,
+        newRadishes: newRadishes.map(function (r) { return r.id; })
+      });
+    }
+    return levelUps;
+  }
+
+  function createOrder(state) {
+    state._orderSeq = (state._orderSeq || 0) + 1;
+    const villager = pickOne(state, Data.VILLAGERS);
+
+    // Candidate items unlocked at current level
+    const unlockedCrops = Data.CROP_ORDER.filter(function (id) {
+      return Data.CROPS[id].unlockLevel <= state.level;
+    });
+    const unlockedCrafts = Data.WORKSHOP_ORDER.filter(function (wid) {
+      return state.workshops[wid] && state.workshops[wid].unlocked;
+    }).map(function (wid) {
+      return Data.WORKSHOPS[wid].productId;
+    });
+    const unlockedDishes = Data.RECIPE_ORDER.filter(function (rid) {
+      return Data.RECIPES[rid].unlockLevel <= state.level;
+    });
+
+    const reqs = {};
+    // Always ask for 1 crop, plus optionally 1 craft or dish
+    const cropId = pickOne(state, unlockedCrops);
+    reqs[cropId] = 2 + Math.floor(nextRandom(state) * 3); // 2..4
+
+    const roll = nextRandom(state);
+    if (unlockedDishes.length > 0 && roll < 0.55) {
+      const dishId = pickOne(state, unlockedDishes);
+      reqs[dishId] = 1 + (state.level >= 3 && nextRandom(state) < 0.35 ? 1 : 0);
+    } else if (unlockedCrafts.length > 0 && roll < 0.85) {
+      const craftId = pickOne(state, unlockedCrafts);
+      reqs[craftId] = 1 + (nextRandom(state) < 0.35 ? 1 : 0);
+    } else if (unlockedCrops.length > 1) {
+      const secondCrop = unlockedCrops.find(function (id) { return id !== cropId; }) || cropId;
+      reqs[secondCrop] = (reqs[secondCrop] || 0) + 2;
+    }
+
+    let baseValue = 0;
+    Object.keys(reqs).forEach(function (itemId) {
+      const meta = Data.ITEMS[itemId];
+      baseValue += (meta ? meta.sellPrice : 10) * reqs[itemId];
+    });
+
+    const rewardCoins = Math.max(15, Math.round(baseValue * 1.25));
+    const rewardXp = Math.max(10, Math.round(baseValue * 0.45));
+
+    return {
+      id: 'ord_' + state._orderSeq,
+      villagerId: villager.id,
+      villagerName: villager.name,
+      villagerRole: villager.role,
+      greeting: villager.greeting,
+      reqs: reqs,
+      rewardCoins: rewardCoins,
+      rewardXp: rewardXp
+    };
+  }
+
+  function createGuest(state) {
+    const unlockedDishes = Data.RECIPE_ORDER.filter(function (rid) {
+      return Data.RECIPES[rid].unlockLevel <= state.level;
+    });
+    if (unlockedDishes.length === 0) return null;
+    const villager = pickOne(state, Data.VILLAGERS);
+    const dishId = pickOne(state, unlockedDishes);
+    const dish = Data.RECIPES[dishId];
+    const qty = state.level >= 3 && nextRandom(state) < 0.35 ? 2 : 1;
+    const rewardCoins = Math.round(dish.sellPrice * qty * 1.45);
+    const rewardXp = Math.round(dish.xp * qty * 1.25) + 8;
+
+    return {
+      id: 'guest_' + (++state._orderSeq),
+      villagerId: villager.id,
+      villagerName: villager.name,
+      villagerRole: villager.role,
+      dishId: dishId,
+      qty: qty,
+      rewardCoins: rewardCoins,
+      rewardXp: rewardXp,
+      remainingTime: 180 // stays for 3 minutes before strolling back down
+    };
+  }
+
+  function createInitialState(seed) {
+    const state = {
+      version: SAVE_VERSION,
+      _rng: typeof seed === 'number' ? (seed >>> 0) || 123456 : 884217,
+      _orderSeq: 0,
+      coins: 55,
+      xp: 0,
+      level: 1,
+      timeOfDay: 0.24, // Morning (approx 辰时)
+      dayCount: 1,
+      elapsedSec: 0,
+      lastSavedAt: Date.now(),
+      stats: {
+        harvested: 0,
+        cooked: 0,
+        ordersCompleted: 0,
+        guestsServed: 0,
+        radishPets: 0
+      },
+      inventory: {
+        wheat: 4,
+        cabbage: 2
+      },
+      plots: [],
+      workshops: {},
+      decorations: [
+        { id: 'dec_init_1', type: 'peach_tree', col: 1, row: 1 },
+        { id: 'dec_init_2', type: 'stone_lantern', col: 4, row: 2 }
+      ],
+      _decSeq: 2,
+      orders: [],
+      guest: null,
+      guestCooldown: 12,
+      radishState: {}
+    };
+
+    for (let i = 0; i < 12; i++) {
+      state.plots.push({
+        index: i,
+        unlocked: i < 6,
+        cropId: i < 2 ? 'wheat' : (i === 2 ? 'cabbage' : null),
+        progress: i === 0 ? 1 : (i === 1 ? 0.65 : (i === 2 ? 0.35 : 0)),
+        watered: false
+      });
+    }
+
+    Data.WORKSHOP_ORDER.forEach(function (wid) {
+      const def = Data.WORKSHOPS[wid];
+      state.workshops[wid] = {
+        id: wid,
+        unlocked: def.unlockCost === 0,
+        queue: [], // [{ elapsed, duration }]
+        readyCount: 0
+      };
+    });
+
+    syncRadishUnlocks(state);
+    for (let i = 0; i < 3; i++) {
+      state.orders.push(createOrder(state));
+    }
+    state.guest = createGuest(state);
+    return state;
+  }
+
+  function plantPlot(state, plotIndex, cropId) {
+    const plot = state.plots[plotIndex];
+    const crop = Data.CROPS[cropId];
+    if (!plot || !crop) return { ok: false, reason: 'invalid_target' };
+    if (!plot.unlocked) return { ok: false, reason: 'plot_locked' };
+    if (plot.cropId) return { ok: false, reason: 'plot_occupied' };
+    if (state.level < crop.unlockLevel) return { ok: false, reason: 'level_locked' };
+    if (state.coins < crop.seedCost) return { ok: false, reason: 'insufficient_coins' };
+
+    state.coins -= crop.seedCost;
+    plot.cropId = cropId;
+    plot.progress = 0;
+    plot.watered = false;
+    return { ok: true, cost: crop.seedCost };
+  }
+
+  function waterPlot(state, plotIndex) {
+    const plot = state.plots[plotIndex];
+    if (!plot || !plot.unlocked) return { ok: false, reason: 'invalid_target' };
+    if (!plot.cropId) return { ok: false, reason: 'plot_empty' };
+    if (plot.progress >= 1) return { ok: false, reason: 'already_ready' };
+    if (plot.watered) return { ok: false, reason: 'already_watered' };
+
+    plot.watered = true;
+    // Also gives an immediate small splash boost (+12%) for instant gratification
+    plot.progress = Math.min(1, plot.progress + 0.12);
+    return { ok: true };
+  }
+
+  function harvestPlot(state, plotIndex) {
+    const plot = state.plots[plotIndex];
+    if (!plot || !plot.unlocked || !plot.cropId) return { ok: false, reason: 'nothing_to_harvest' };
+    if (plot.progress < 1) return { ok: false, reason: 'not_ready' };
+
+    const crop = Data.CROPS[plot.cropId];
+    const yieldCount = crop.yieldCount;
+    addItem(state, crop.id, yieldCount);
+    state.stats.harvested += yieldCount;
+    const levelUps = addXp(state, crop.xp);
+
+    plot.cropId = null;
+    plot.progress = 0;
+    plot.watered = false;
+
+    return {
+      ok: true,
+      cropId: crop.id,
+      cropName: crop.name,
+      yieldCount: yieldCount,
+      xp: crop.xp,
+      levelUps: levelUps
+    };
+  }
+
+  function harvestAllReady(state) {
+    const harvested = [];
+    const levelUps = [];
+    for (let i = 0; i < state.plots.length; i++) {
+      if (state.plots[i].unlocked && state.plots[i].cropId && state.plots[i].progress >= 1) {
+        const res = harvestPlot(state, i);
+        if (res.ok) {
+          harvested.push({ plotIndex: i, cropId: res.cropId, yieldCount: res.yieldCount, xp: res.xp });
+          for (let j = 0; j < res.levelUps.length; j++) levelUps.push(res.levelUps[j]);
+        }
+      }
+    }
+    return { ok: harvested.length > 0, harvested: harvested, levelUps: levelUps };
+  }
+
+  function unlockPlot(state, plotIndex) {
+    const plot = state.plots[plotIndex];
+    if (!plot) return { ok: false, reason: 'invalid_target' };
+    if (plot.unlocked) return { ok: false, reason: 'already_unlocked' };
+    const reqLevel = Data.PLOT_UNLOCK_LEVELS[plotIndex] || 1;
+    const cost = Data.PLOT_UNLOCK_COSTS[plotIndex] || 50;
+    if (state.level < reqLevel) return { ok: false, reason: 'level_locked', reqLevel: reqLevel };
+    if (state.coins < cost) return { ok: false, reason: 'insufficient_coins', cost: cost };
+
+    state.coins -= cost;
+    plot.unlocked = true;
+    const levelUps = addXp(state, 10);
+    return { ok: true, cost: cost, levelUps: levelUps };
+  }
+
+  function unlockWorkshop(state, workshopId) {
+    const def = Data.WORKSHOPS[workshopId];
+    const ws = state.workshops[workshopId];
+    if (!def || !ws) return { ok: false, reason: 'invalid_target' };
+    if (ws.unlocked) return { ok: false, reason: 'already_unlocked' };
+    if (state.level < def.unlockLevel) return { ok: false, reason: 'level_locked', reqLevel: def.unlockLevel };
+    if (state.coins < def.unlockCost) return { ok: false, reason: 'insufficient_coins', cost: def.unlockCost };
+
+    state.coins -= def.unlockCost;
+    ws.unlocked = true;
+    const levelUps = addXp(state, 18);
+    return { ok: true, cost: def.unlockCost, levelUps: levelUps };
+  }
+
+  function startWorkshopJob(state, workshopId) {
+    const def = Data.WORKSHOPS[workshopId];
+    const ws = state.workshops[workshopId];
+    if (!def || !ws) return { ok: false, reason: 'invalid_target' };
+    if (!ws.unlocked) return { ok: false, reason: 'workshop_locked' };
+    if (ws.queue.length >= Data.WORKSHOP_MAX_QUEUE) return { ok: false, reason: 'queue_full' };
+    if (!hasItems(state, def.inputs)) return { ok: false, reason: 'insufficient_ingredients' };
+
+    consumeItems(state, def.inputs);
+    ws.queue.push({ elapsed: 0, duration: def.duration });
+    return { ok: true, queueLength: ws.queue.length };
+  }
+
+  function collectWorkshopJob(state, workshopId) {
+    const def = Data.WORKSHOPS[workshopId];
+    const ws = state.workshops[workshopId];
+    if (!def || !ws) return { ok: false, reason: 'invalid_target' };
+    if (!ws.unlocked || ws.readyCount <= 0) return { ok: false, reason: 'nothing_ready' };
+
+    const count = ws.readyCount;
+    ws.readyCount = 0;
+    addItem(state, def.productId, count * def.yieldCount);
+    const xpGain = count * def.xp;
+    const levelUps = addXp(state, xpGain);
+    return {
+      ok: true,
+      productId: def.productId,
+      productName: def.productName,
+      count: count * def.yieldCount,
+      xp: xpGain,
+      levelUps: levelUps
+    };
+  }
+
+  function cookDish(state, recipeId) {
+    const recipe = Data.RECIPES[recipeId];
+    if (!recipe) return { ok: false, reason: 'invalid_target' };
+    if (state.level < recipe.unlockLevel) return { ok: false, reason: 'level_locked' };
+    if (!hasItems(state, recipe.inputs)) return { ok: false, reason: 'insufficient_ingredients' };
+
+    consumeItems(state, recipe.inputs);
+    addItem(state, recipe.id, 1);
+    state.stats.cooked += 1;
+    const levelUps = addXp(state, recipe.xp);
+    return {
+      ok: true,
+      recipeId: recipe.id,
+      recipeName: recipe.name,
+      xp: recipe.xp,
+      levelUps: levelUps
+    };
+  }
+
+  function sellItem(state, itemId, qty) {
+    const meta = Data.ITEMS[itemId];
+    const count = Math.max(1, Math.floor(qty || 1));
+    if (!meta) return { ok: false, reason: 'invalid_target' };
+    if ((state.inventory[itemId] || 0) < count) return { ok: false, reason: 'insufficient_items' };
+
+    const req = {};
+    req[itemId] = count;
+    consumeItems(state, req);
+    const coins = meta.sellPrice * count;
+    state.coins += coins;
+    return { ok: true, coins: coins, count: count };
+  }
+
+  function fulfillOrder(state, orderId) {
+    const idx = state.orders.findIndex(function (o) { return o.id === orderId; });
+    if (idx < 0) return { ok: false, reason: 'invalid_order' };
+    const order = state.orders[idx];
+    if (!hasItems(state, order.reqs)) return { ok: false, reason: 'insufficient_items' };
+
+    consumeItems(state, order.reqs);
+    const bonusRate = getComfortBonusRate(state);
+    const totalCoins = Math.round(order.rewardCoins * (1 + bonusRate));
+    state.coins += totalCoins;
+    state.stats.ordersCompleted += 1;
+    const levelUps = addXp(state, order.rewardXp);
+    const nextOrder = createOrder(state);
+    state.orders.splice(idx, 1, nextOrder);
+
+    return {
+      ok: true,
+      coins: totalCoins,
+      bonusRate: bonusRate,
+      xp: order.rewardXp,
+      levelUps: levelUps,
+      nextOrder: nextOrder
+    };
+  }
+
+  function refreshOrder(state, orderId) {
+    const idx = state.orders.findIndex(function (o) { return o.id === orderId; });
+    if (idx < 0) return { ok: false, reason: 'invalid_order' };
+    const nextOrder = createOrder(state);
+    state.orders.splice(idx, 1, nextOrder);
+    return { ok: true, nextOrder: nextOrder };
+  }
+
+  function serveGuest(state) {
+    if (!state.guest) return { ok: false, reason: 'no_guest' };
+    const g = state.guest;
+    const req = {};
+    req[g.dishId] = g.qty;
+    if (!hasItems(state, req)) return { ok: false, reason: 'insufficient_items' };
+
+    consumeItems(state, req);
+    const bonusRate = getComfortBonusRate(state);
+    const totalCoins = Math.round(g.rewardCoins * (1 + bonusRate));
+    state.coins += totalCoins;
+    state.stats.guestsServed += 1;
+    const levelUps = addXp(state, g.rewardXp);
+    const servedName = g.villagerName;
+    state.guest = null;
+    state.guestCooldown = 25;
+
+    return {
+      ok: true,
+      villagerName: servedName,
+      coins: totalCoins,
+      xp: g.rewardXp,
+      levelUps: levelUps
+    };
+  }
+
+  function placeDecoration(state, type, col, row) {
+    const def = Data.DECORATIONS[type];
+    if (!def) return { ok: false, reason: 'invalid_decoration' };
+    if (col < 0 || col >= Data.COURTYARD_COLS || row < 0 || row >= Data.COURTYARD_ROWS) {
+      return { ok: false, reason: 'out_of_bounds' };
+    }
+    if (state.level < def.unlockLevel) return { ok: false, reason: 'level_locked' };
+    const occupied = state.decorations.some(function (d) { return d.col === col && d.row === row; });
+    if (occupied) return { ok: false, reason: 'tile_occupied' };
+    if (state.coins < def.cost) return { ok: false, reason: 'insufficient_coins' };
+
+    state.coins -= def.cost;
+    const dec = { id: 'dec_' + (++state._decSeq), type: type, col: col, row: row };
+    state.decorations.push(dec);
+    const newRadishes = syncRadishUnlocks(state);
+    const levelUps = addXp(state, 10);
+    return {
+      ok: true,
+      decoration: dec,
+      comfort: computeComfort(state),
+      newRadishes: newRadishes,
+      levelUps: levelUps
+    };
+  }
+
+  function removeDecoration(state, col, row) {
+    const idx = state.decorations.findIndex(function (d) { return d.col === col && d.row === row; });
+    if (idx < 0) return { ok: false, reason: 'empty_tile' };
+    const removed = state.decorations.splice(idx, 1)[0];
+    const def = Data.DECORATIONS[removed.type];
+    const refund = def ? Math.floor(def.cost * 0.6) : 0;
+    state.coins += refund;
+    return {
+      ok: true,
+      removed: removed,
+      refund: refund,
+      comfort: computeComfort(state)
+    };
+  }
+
+  function interactRadish(state, radishId) {
+    const def = Data.RADISHES.find(function (r) { return r.id === radishId; });
+    if (!def || !state.radishState[radishId]) return { ok: false, reason: 'radish_locked' };
+    const rs = state.radishState[radishId];
+    const line = pickOne(state, def.lines);
+    const nowSec = state.elapsedSec;
+    let bonusCoins = 0;
+    let bonusXp = 0;
+    if (nowSec - (rs.lastPetAt || 0) >= 15) {
+      rs.lastPetAt = nowSec;
+      rs.affection = (rs.affection || 1) + 1;
+      state.stats.radishPets += 1;
+      bonusCoins = 3 + Math.min(8, state.level);
+      bonusXp = 3;
+      state.coins += bonusCoins;
+    }
+    const levelUps = bonusXp > 0 ? addXp(state, bonusXp) : [];
+    return {
+      ok: true,
+      radishId: radishId,
+      name: def.name,
+      line: line,
+      affection: rs.affection,
+      bonusCoins: bonusCoins,
+      bonusXp: bonusXp,
+      levelUps: levelUps
+    };
+  }
+
+  function tick(state, dtSec) {
+    if (!dtSec || dtSec <= 0) return { cropsMatured: 0, jobsFinished: 0, guestArrived: false };
+    const dt = Math.min(dtSec, Data.MAX_OFFLINE_SECONDS);
+    state.elapsedSec += dt;
+
+    // Advance day-night cycle
+    const prevTime = state.timeOfDay;
+    state.timeOfDay = (state.timeOfDay + dt / Data.DAY_LENGTH_SECONDS) % 1;
+    if (state.timeOfDay < prevTime) {
+      state.dayCount += 1;
+    }
+
+    // Advance plots
+    let cropsMatured = 0;
+    for (let i = 0; i < state.plots.length; i++) {
+      const p = state.plots[i];
+      if (p.unlocked && p.cropId && p.progress < 1) {
+        const crop = Data.CROPS[p.cropId];
+        if (crop) {
+          const mult = p.watered ? Data.WATER_SPEED_MULTIPLIER : 1;
+          p.progress = Math.min(1, p.progress + (dt * mult) / crop.growTime);
+          if (p.progress >= 1) cropsMatured += 1;
+        }
+      }
+    }
+
+    // Advance workshops
+    let jobsFinished = 0;
+    Data.WORKSHOP_ORDER.forEach(function (wid) {
+      const ws = state.workshops[wid];
+      if (!ws || !ws.unlocked || ws.queue.length === 0) return;
+      let remainingDt = dt;
+      while (remainingDt > 0 && ws.queue.length > 0) {
+        const job = ws.queue[0];
+        const needed = job.duration - job.elapsed;
+        if (remainingDt >= needed) {
+          remainingDt -= needed;
+          ws.queue.shift();
+          ws.readyCount += 1;
+          jobsFinished += 1;
+        } else {
+          job.elapsed += remainingDt;
+          remainingDt = 0;
+        }
+      }
+    });
+
+    // Advance visiting guest
+    let guestArrived = false;
+    if (state.guest) {
+      state.guest.remainingTime -= dt;
+      if (state.guest.remainingTime <= 0) {
+        state.guest = null;
+        state.guestCooldown = 20;
+      }
+    } else {
+      state.guestCooldown -= dt;
+      if (state.guestCooldown <= 0) {
+        state.guest = createGuest(state);
+        state.guestCooldown = 30;
+        guestArrived = !!state.guest;
+      }
+    }
+
+    return {
+      cropsMatured: cropsMatured,
+      jobsFinished: jobsFinished,
+      guestArrived: guestArrived
+    };
+  }
+
+  function getShichenLabel(timeOfDay) {
+    // 12 traditional Chinese double-hours mapped to 0..1 (0 = midnight, 0.25 = 6am, 0.5 = noon, 0.75 = 6pm)
+    const names = [
+      '子时·夜半', '丑时·鸡鸣', '寅时·平旦', '卯时·日出',
+      '辰时·食时', '巳时·隅中', '午时·日中', '未时·日昳',
+      '申时·哺时', '酉时·日入', '戌时·黄昏', '亥时·人定'
+    ];
+    const idx = Math.floor(((timeOfDay % 1) + 1) % 1 * 12) % 12;
+    return names[idx];
+  }
+
+  function serializeState(state) {
+    state.lastSavedAt = Date.now();
+    return JSON.stringify(state);
+  }
+
+  function deserializeState(jsonStr, nowMs) {
+    try {
+      if (!jsonStr || typeof jsonStr !== 'string') return { state: createInitialState(), offlineSec: 0, recovered: false };
+      const parsed = JSON.parse(jsonStr);
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.plots) || !parsed.workshops) {
+        return { state: createInitialState(), offlineSec: 0, recovered: false };
+      }
+
+      // Merge gently with defaults to survive schema additions
+      const base = createInitialState();
+      const state = Object.assign(base, parsed);
+      state.stats = Object.assign(base.stats, parsed.stats || {});
+      state.inventory = parsed.inventory && typeof parsed.inventory === 'object' ? parsed.inventory : {};
+      state.decorations = Array.isArray(parsed.decorations) ? parsed.decorations : base.decorations;
+      state.orders = Array.isArray(parsed.orders) && parsed.orders.length > 0 ? parsed.orders : base.orders;
+      state.radishState = parsed.radishState && typeof parsed.radishState === 'object' ? parsed.radishState : base.radishState;
+      Data.WORKSHOP_ORDER.forEach(function (wid) {
+        if (!state.workshops[wid]) state.workshops[wid] = base.workshops[wid];
+      });
+      syncRadishUnlocks(state);
+
+      const now = typeof nowMs === 'number' ? nowMs : Date.now();
+      let offlineSec = 0;
+      if (typeof state.lastSavedAt === 'number' && now > state.lastSavedAt) {
+        offlineSec = clamp((now - state.lastSavedAt) / 1000, 0, Data.MAX_OFFLINE_SECONDS);
+        if (offlineSec >= 2) {
+          tick(state, offlineSec);
+        }
+      }
+      state.lastSavedAt = now;
+      return { state: state, offlineSec: Math.floor(offlineSec), recovered: true };
+    } catch (e) {
+      return { state: createInitialState(), offlineSec: 0, recovered: false };
+    }
+  }
+
+  const Engine = {
+    createInitialState: createInitialState,
+    plantPlot: plantPlot,
+    waterPlot: waterPlot,
+    harvestPlot: harvestPlot,
+    harvestAllReady: harvestAllReady,
+    unlockPlot: unlockPlot,
+    unlockWorkshop: unlockWorkshop,
+    startWorkshopJob: startWorkshopJob,
+    collectWorkshopJob: collectWorkshopJob,
+    cookDish: cookDish,
+    sellItem: sellItem,
+    fulfillOrder: fulfillOrder,
+    refreshOrder: refreshOrder,
+    serveGuest: serveGuest,
+    placeDecoration: placeDecoration,
+    removeDecoration: removeDecoration,
+    interactRadish: interactRadish,
+    tick: tick,
+    computeComfort: computeComfort,
+    getComfortBonusRate: getComfortBonusRate,
+    getUnlockedRadishes: getUnlockedRadishes,
+    getXpForNextLevel: getXpForNextLevel,
+    getShichenLabel: getShichenLabel,
+    hasItems: hasItems,
+    serializeState: serializeState,
+    deserializeState: deserializeState
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = Engine;
+  }
+  root.TaoyuanEngine = Engine;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+(function (root) {
+  'use strict';
+
+  // Traditional Chinese Pentatonic scale (宫商角徵羽: C D E G A)
+  const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+
+  function createAudio() {
+    let ctx = null;
+    let muted = false;
+
+    function ensureCtx() {
+      if (muted) return null;
+      if (!ctx) {
+        const AudioCtx = root.AudioContext || root.webkitAudioContext;
+        if (!AudioCtx) return null;
+        try {
+          ctx = new AudioCtx();
+        } catch (e) {
+          return null;
+        }
+      }
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(function () {});
+      }
+      return ctx;
+    }
+
+    function playPluck(freq, duration, volume, delay, type) {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime + (delay || 0);
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.003, now + duration);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume || 0.08, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    return {
+      isMuted: function () { return muted; },
+      toggleMute: function () {
+        muted = !muted;
+        return muted;
+      },
+      playPlant: function () {
+        playPluck(392.0, 0.12, 0.06, 0, 'sine');
+        playPluck(523.25, 0.14, 0.05, 0.04, 'triangle');
+      },
+      playWater: function () {
+        playPluck(659.25, 0.14, 0.05, 0, 'sine');
+        playPluck(783.99, 0.16, 0.05, 0.05, 'sine');
+        playPluck(1046.5, 0.18, 0.04, 0.1, 'sine');
+      },
+      playHarvest: function () {
+        const idx = Math.floor(Math.random() * 4);
+        playPluck(PENTATONIC[idx], 0.22, 0.075, 0, 'triangle');
+        playPluck(PENTATONIC[idx + 2], 0.26, 0.06, 0.06, 'sine');
+      },
+      playCoin: function () {
+        playPluck(880.0, 0.16, 0.07, 0, 'triangle');
+        playPluck(1174.66, 0.26, 0.065, 0.07, 'triangle');
+      },
+      playCook: function () {
+        playPluck(523.25, 0.16, 0.06, 0, 'triangle');
+        playPluck(659.25, 0.18, 0.06, 0.06, 'triangle');
+        playPluck(783.99, 0.25, 0.07, 0.12, 'triangle');
+      },
+      playRadish: function () {
+        playPluck(783.99, 0.11, 0.065, 0, 'sine');
+        playPluck(1046.5, 0.16, 0.06, 0.06, 'sine');
+      },
+      playLevelUp: function () {
+        [523.25, 659.25, 783.99, 880.0, 1046.5].forEach(function (f, i) {
+          playPluck(f, 0.35, 0.075, i * 0.08, 'triangle');
+        });
+      },
+      playClick: function () {
+        playPluck(587.33, 0.07, 0.035, 0, 'sine');
+      }
+    };
+  }
+
+  root.TaoyuanAudio = createAudio;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+(function (root) {
+  'use strict';
+
+  const Data = root.TaoyuanData;
+  const Engine = root.TaoyuanEngine;
+
+  const WORLD_W = 1200;
+  const WORLD_H = 720;
+
+  // Farm 4x3 grid geometry in world space
+  const FARM_ORIGIN_X = 112;
+  const FARM_ORIGIN_Y = 392;
+  const PLOT_W = 112;
+  const PLOT_H = 66;
+  const PLOT_GAP_X = 14;
+  const PLOT_GAP_Y = 12;
+
+  // Courtyard 6x4 grid geometry in world space
+  const COURT_ORIGIN_X = 654;
+  const COURT_ORIGIN_Y = 382;
+  const TILE_W = 68;
+  const TILE_H = 54;
+
+  // Key interactive building hitboxes
+  const BUILDINGS = {
+    kitchen: { id: 'kitchen', x: 185, y: 215, w: 165, h: 120, label: '农家灶台' },
+    workshop: { id: 'workshop', x: 435, y: 205, w: 185, h: 125, label: '山间工坊' },
+    orders: { id: 'orders', x: 895, y: 215, w: 175, h: 125, label: '蒲公英驿站' }
+  };
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function lerpColor(c1, c2, t) {
+    const r = Math.round(lerp(c1[0], c2[0], t));
+    const g = Math.round(lerp(c1[1], c2[1], t));
+    const b = Math.round(lerp(c1[2], c2[2], t));
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+
+  function getSkyPalette(timeOfDay) {
+    // 0.0 midnight, 0.25 dawn, 0.5 noon, 0.75 dusk
+    const keyframes = [
+      { t: 0.0, top: [24, 38, 62], mid: [44, 66, 94], bot: [72, 96, 118], night: 0.85 },
+      { t: 0.22, top: [92, 138, 152], mid: [188, 198, 184], bot: [246, 214, 182], night: 0.15 },
+      { t: 0.45, top: [122, 178, 186], mid: [192, 222, 212], bot: [244, 238, 214], night: 0.0 },
+      { t: 0.72, top: [110, 118, 148], mid: [218, 156, 132], bot: [248, 206, 162], night: 0.22 },
+      { t: 0.86, top: [34, 48, 76], mid: [62, 74, 102], bot: [96, 98, 120], night: 0.72 },
+      { t: 1.0, top: [24, 38, 62], mid: [44, 66, 94], bot: [72, 96, 118], night: 0.85 }
+    ];
+    let a = keyframes[0];
+    let b = keyframes[keyframes.length - 1];
+    for (let i = 0; i < keyframes.length - 1; i++) {
+      if (timeOfDay >= keyframes[i].t && timeOfDay <= keyframes[i + 1].t) {
+        a = keyframes[i];
+        b = keyframes[i + 1];
+        break;
+      }
+    }
+    const span = Math.max(0.0001, b.t - a.t);
+    const localT = (timeOfDay - a.t) / span;
+    return {
+      top: lerpColor(a.top, b.top, localT),
+      mid: lerpColor(a.mid, b.mid, localT),
+      bot: lerpColor(a.bot, b.bot, localT),
+      night: lerp(a.night, b.night, localT)
+    };
+  }
+
+  function createRenderer(canvas, getState, callbacks) {
+    const ctx = canvas.getContext('2d');
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let viewW = 1200;
+    let viewH = 720;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    // Visual-only entities
+    const petals = [];
+    const smoke = [];
+    const fireflies = [];
+    const clouds = [
+      { x: 140, y: 84, s: 1.05, v: 6 },
+      { x: 520, y: 62, s: 0.85, v: 4.5 },
+      { x: 890, y: 98, s: 1.2, v: 5.2 }
+    ];
+    const floaters = []; // { x, y, vy, text, color, life, maxLife }
+    const bursts = []; // { x, y, vx, vy, r, color, life, maxLife }
+    const actors = {}; // radishId -> { x, y, tx, ty, wait, hop, facing, bubbleText, bubbleTimer }
+
+    // Interaction state
+    let hoverPlot = -1;
+    let hoverTile = null; // { col, row }
+    let hoverBuilding = null;
+    let isPointerDown = false;
+    let visitedPlotsDuringDrag = {};
+    let animTime = 0;
+
+    // Initialize ambient particles
+    for (let i = 0; i < 28; i++) {
+      petals.push({
+        x: Math.random() * WORLD_W,
+        y: Math.random() * WORLD_H,
+        vx: -14 - Math.random() * 16,
+        vy: 12 + Math.random() * 14,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 2.2,
+        size: 3.5 + Math.random() * 3.5,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+    for (let i = 0; i < 18; i++) {
+      fireflies.push({
+        x: 120 + Math.random() * 980,
+        y: 280 + Math.random() * 360,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.8 + Math.random() * 0.9
+      });
+    }
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      viewW = Math.max(320, rect.width);
+      viewH = Math.max(300, rect.height);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      canvas.style.width = viewW + 'px';
+      canvas.style.height = viewH + 'px';
+
+      // Fit interactive world region [60..1140, 110..635] cleanly between top HUD and bottom dock
+      const safeTop = viewW < 680 ? 86 : 56;
+      const safeBottom = viewW < 680 ? 148 : 98;
+      const usableH = Math.max(200, viewH - safeTop - safeBottom);
+      const fitX = viewW / 1120;
+      const fitY = usableH / 520;
+      scale = Math.min(fitX, fitY);
+      offsetX = (viewW - WORLD_W * scale) * 0.5;
+      offsetY = safeTop + (usableH - 520 * scale) * 0.5 - 115 * scale;
+    }
+
+    function screenToWorld(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      return {
+        x: (sx - offsetX) / scale,
+        y: (sy - offsetY) / scale
+      };
+    }
+
+    function getPlotRect(index) {
+      const col = index % 4;
+      const row = Math.floor(index / 4);
+      const stagger = row * 12;
+      return {
+        x: FARM_ORIGIN_X + col * (PLOT_W + PLOT_GAP_X) + stagger,
+        y: FARM_ORIGIN_Y + row * (PLOT_H + PLOT_GAP_Y),
+        w: PLOT_W,
+        h: PLOT_H
+      };
+    }
+
+    function getCourtyardRect(col, row) {
+      return {
+        x: COURT_ORIGIN_X + col * TILE_W,
+        y: COURT_ORIGIN_Y + row * TILE_H,
+        w: TILE_W,
+        h: TILE_H
+      };
+    }
+
+    function addFloater(x, y, text, color) {
+      floaters.push({
+        x: x,
+        y: y,
+        vy: -36,
+        text: text,
+        color: color || '#FFF8E7',
+        life: 1.35,
+        maxLife: 1.35
+      });
+    }
+
+    function addBurst(x, y, color, count) {
+      const n = count || 10;
+      for (let i = 0; i < n; i++) {
+        const ang = (Math.PI * 2 * i) / n + Math.random() * 0.4;
+        const spd = 35 + Math.random() * 65;
+        bursts.push({
+          x: x,
+          y: y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 20,
+          r: 2.5 + Math.random() * 3.5,
+          color: color || '#F7D26A',
+          life: 0.65 + Math.random() * 0.25,
+          maxLife: 0.9
+        });
+      }
+    }
+
+    function pickRadishTarget(id) {
+      const zones = [
+        { x: 180, y: 440, w: 380, h: 160 }, // farm terrace
+        { x: 680, y: 410, w: 340, h: 180 }, // courtyard
+        { x: 300, y: 345, w: 320, h: 40 }   // cottage & workshop path
+      ];
+      let z = zones[Math.floor(Math.random() * zones.length)];
+      if (id === 'gengtian' && Math.random() < 0.65) z = zones[0];
+      if (id === 'zuofan' && Math.random() < 0.65) z = zones[2];
+      if (id === 'guanhua' && Math.random() < 0.65) z = zones[1];
+      return {
+        x: z.x + Math.random() * z.w,
+        y: z.y + Math.random() * z.h
+      };
+    }
+
+    function syncActors(state) {
+      const unlocked = Engine.getUnlockedRadishes(state);
+      for (let i = 0; i < unlocked.length; i++) {
+        const r = unlocked[i];
+        if (!actors[r.id]) {
+          const pos = pickRadishTarget(r.id);
+          actors[r.id] = {
+            id: r.id,
+            def: r,
+            x: pos.x,
+            y: pos.y,
+            tx: pos.x,
+            ty: pos.y,
+            wait: 1 + Math.random() * 3,
+            hop: 0,
+            facing: 1,
+            bubbleText: '',
+            bubbleTimer: 0
+          };
+        }
+      }
+    }
+
+    function showRadishBubble(radishId, text) {
+      const a = actors[radishId];
+      if (a) {
+        a.bubbleText = text;
+        a.bubbleTimer = 4.2;
+        a.hop = 1.0;
+        addBurst(a.x, a.y - 24, '#F7A5B8', 8);
+      }
+    }
+
+    function spawnPlotFeedback(plotIndex, text, color) {
+      const r = getPlotRect(plotIndex);
+      addFloater(r.x + r.w / 2, r.y + 10, text, color);
+      addBurst(r.x + r.w / 2, r.y + r.h / 2, color || '#F7D26A', 9);
+    }
+
+    function spawnTileFeedback(col, row, text, color) {
+      const r = getCourtyardRect(col, row);
+      addFloater(r.x + r.w / 2, r.y + 6, text, color);
+      addBurst(r.x + r.w / 2, r.y + r.h / 2, color || '#F2A0AE', 12);
+    }
+
+    function spawnBuildingFeedback(buildingId, text, color) {
+      const b = BUILDINGS[buildingId];
+      if (!b) return;
+      addFloater(b.x + b.w / 2, b.y + 18, text, color);
+      addBurst(b.x + b.w / 2, b.y + b.h / 2, color || '#F6D365', 10);
+    }
+
+    function updateVisuals(dt, state) {
+      animTime += dt;
+      syncActors(state);
+
+      // Clouds
+      for (let i = 0; i < clouds.length; i++) {
+        clouds[i].x += clouds[i].v * dt;
+        if (clouds[i].x > WORLD_W + 180) clouds[i].x = -180;
+      }
+
+      // Falling peach petals
+      for (let i = 0; i < petals.length; i++) {
+        const p = petals[i];
+        p.x += (p.vx + Math.sin(animTime * 1.4 + p.phase) * 10) * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vrot * dt;
+        if (p.y > WORLD_H + 20 || p.x < -30) {
+          p.x = Math.random() * (WORLD_W + 200);
+          p.y = -15 - Math.random() * 80;
+        }
+      }
+
+      // Chimney smoke curls
+      if (Math.random() < dt * 4.5) {
+        smoke.push({
+          x: 222 + (Math.random() - 0.5) * 6,
+          y: 222,
+          vx: 8 + Math.random() * 8,
+          vy: -22 - Math.random() * 10,
+          r: 6 + Math.random() * 4,
+          life: 3.2,
+          maxLife: 3.2
+        });
+      }
+      for (let i = smoke.length - 1; i >= 0; i--) {
+        const s = smoke[i];
+        s.x += (s.vx + Math.sin(animTime * 1.5 + i) * 6) * dt;
+        s.y += s.vy * dt;
+        s.r += dt * 7;
+        s.life -= dt;
+        if (s.life <= 0) smoke.splice(i, 1);
+      }
+
+      // Radish spirits AI roaming
+      Object.keys(actors).forEach(function (id) {
+        const a = actors[id];
+        if (a.bubbleTimer > 0) a.bubbleTimer = Math.max(0, a.bubbleTimer - dt);
+        if (a.hop > 0) a.hop = Math.max(0, a.hop - dt * 2.5);
+
+        const dx = a.tx - a.x;
+        const dy = a.ty - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 4) {
+          const speed = 34;
+          a.x += (dx / dist) * speed * dt;
+          a.y += (dy / dist) * speed * dt;
+          a.facing = dx >= 0 ? 1 : -1;
+        } else {
+          a.wait -= dt;
+          if (a.wait <= 0) {
+            const next = pickRadishTarget(id);
+            a.tx = next.x;
+            a.ty = next.y;
+            a.wait = 2.2 + Math.random() * 4.5;
+          }
+        }
+      });
+
+      // Floaters
+      for (let i = floaters.length - 1; i >= 0; i--) {
+        const f = floaters[i];
+        f.y += f.vy * dt;
+        f.vy *= 0.96;
+        f.life -= dt;
+        if (f.life <= 0) floaters.splice(i, 1);
+      }
+
+      // Bursts
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.vy += 120 * dt;
+        b.life -= dt;
+        if (b.life <= 0) bursts.splice(i, 1);
+      }
+    }
+
+    // ---------- Drawing Helpers ----------
+
+    function drawCloud(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.fillStyle = 'rgba(255, 250, 240, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 56, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(-34, 4, 34, 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(36, 5, 38, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawMountainLayer(points, fillTop, fillBot, ridgeStroke) {
+      const grad = ctx.createLinearGradient(0, 120, 0, 350);
+      grad.addColorStop(0, fillTop);
+      grad.addColorStop(1, fillBot);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, 360);
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        if (i === 0) {
+          ctx.lineTo(p[0], p[1]);
+        } else {
+          const prev = points[i - 1];
+          const mx = (prev[0] + p[0]) * 0.5;
+          const my = (prev[1] + p[1]) * 0.5;
+          ctx.quadraticCurveTo(prev[0], prev[1], mx, my);
+        }
+      }
+      const last = points[points.length - 1];
+      ctx.lineTo(last[0], last[1]);
+      ctx.lineTo(WORLD_W, 360);
+      ctx.closePath();
+      ctx.fill();
+
+      if (ridgeStroke) {
+        ctx.strokeStyle = ridgeStroke;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    function drawSkyAndMountains(state, sky) {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 340);
+      skyGrad.addColorStop(0, sky.top);
+      skyGrad.addColorStop(0.55, sky.mid);
+      skyGrad.addColorStop(1, sky.bot);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Stars at night
+      if (sky.night > 0.3) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 250, 224, ' + ((sky.night - 0.3) * 1.1).toFixed(2) + ')';
+        for (let i = 0; i < 34; i++) {
+          const sx = ((i * 197 + 43) % WORLD_W);
+          const sy = ((i * 89 + 19) % 190) + 12;
+          const tw = 1.1 + Math.sin(animTime * 2 + i) * 0.7;
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(0.6, tw), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Sun or Moon
+      const celestialAngle = (state.timeOfDay - 0.25) * Math.PI * 2;
+      const isDay = state.timeOfDay >= 0.2 && state.timeOfDay <= 0.78;
+      const cx = WORLD_W * 0.5 + Math.cos(celestialAngle - Math.PI * 0.5) * 420;
+      const cy = 195 - Math.abs(Math.sin(celestialAngle)) * 135;
+      ctx.save();
+      if (isDay) {
+        const sunGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 48);
+        sunGrad.addColorStop(0, 'rgba(255, 246, 206, 0.95)');
+        sunGrad.addColorStop(0.45, 'rgba(255, 224, 152, 0.42)');
+        sunGrad.addColorStop(1, 'rgba(255, 224, 152, 0)');
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const moonGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 38);
+        moonGrad.addColorStop(0, 'rgba(252, 246, 214, 0.95)');
+        moonGrad.addColorStop(0.5, 'rgba(220, 232, 250, 0.28)');
+        moonGrad.addColorStop(1, 'rgba(220, 232, 250, 0)');
+        ctx.fillStyle = moonGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Drifting clouds
+      for (let i = 0; i < clouds.length; i++) {
+        drawCloud(clouds[i].x, clouds[i].y, clouds[i].s);
+      }
+
+      // Far misty cyan mountains (青绿远山)
+      drawMountainLayer(
+        [[0, 215], [140, 145], [290, 192], [440, 118], [620, 185], [790, 128], [970, 178], [1120, 134], [1200, 195]],
+        sky.night > 0.5 ? '#2B4A58' : '#58939A',
+        sky.night > 0.5 ? '#365460' : '#B4CFC2',
+        'rgba(255, 250, 236, 0.22)'
+      );
+
+      // Mid mineral-green peaks (石绿中峰)
+      drawMountainLayer(
+        [[0, 265], [120, 195], [270, 248], [410, 182], [580, 232], [740, 174], [910, 230], [1085, 168], [1200, 238]],
+        sky.night > 0.5 ? '#264549' : '#4E8C73',
+        sky.night > 0.5 ? '#355354' : '#9DC29C',
+        'rgba(48, 86, 68, 0.25)'
+      );
+
+      // Soft valley mist band
+      const mist = ctx.createLinearGradient(0, 220, 0, 325);
+      mist.addColorStop(0, 'rgba(247, 242, 226, 0)');
+      mist.addColorStop(0.5, sky.night > 0.5 ? 'rgba(180, 200, 220, 0.14)' : 'rgba(248, 243, 226, 0.52)');
+      mist.addColorStop(1, 'rgba(247, 242, 226, 0)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, 220, WORLD_W, 105);
+    }
+
+    function drawLandscapeAndStream(sky) {
+      // Main hillside meadow
+      const hillGrad = ctx.createLinearGradient(0, 270, 0, WORLD_H);
+      if (sky.night > 0.5) {
+        hillGrad.addColorStop(0, '#44634C');
+        hillGrad.addColorStop(0.5, '#3A5840');
+        hillGrad.addColorStop(1, '#2D4634');
+      } else {
+        hillGrad.addColorStop(0, '#99BC7D');
+        hillGrad.addColorStop(0.42, '#86AE69');
+        hillGrad.addColorStop(1, '#6C9455');
+      }
+      ctx.fillStyle = hillGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 310);
+      ctx.quadraticCurveTo(300, 258, 610, 286);
+      ctx.quadraticCurveTo(920, 312, WORLD_W, 266);
+      ctx.lineTo(WORLD_W, WORLD_H);
+      ctx.lineTo(0, WORLD_H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Winding warm earth mountain path connecting buildings, farm, and courtyard
+      ctx.save();
+      ctx.strokeStyle = sky.night > 0.5 ? 'rgba(148, 128, 98, 0.55)' : 'rgba(224, 202, 162, 0.78)';
+      ctx.lineWidth = 34;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(255, 340);
+      ctx.quadraticCurveTo(490, 355, 635, 365);
+      ctx.quadraticCurveTo(815, 358, 985, 336);
+      ctx.stroke();
+
+      // Soft stone path stepping stones
+      ctx.fillStyle = sky.night > 0.5 ? 'rgba(176, 166, 148, 0.4)' : 'rgba(242, 232, 208, 0.65)';
+      const stones = [[310, 345], [385, 351], [468, 356], [560, 360], [648, 364], [745, 358], [842, 350], [926, 342]];
+      for (let i = 0; i < stones.length; i++) {
+        ctx.beginPath();
+        ctx.ellipse(stones[i][0], stones[i][1], 14, 6, 0.05, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Scenic peach creek on the right edge
+      ctx.save();
+      const creekGrad = ctx.createLinearGradient(1080, 260, 1180, 720);
+      creekGrad.addColorStop(0, sky.night > 0.5 ? '#2C5C68' : '#65B2AE');
+      creekGrad.addColorStop(1, sky.night > 0.5 ? '#214756' : '#4E989E');
+      ctx.fillStyle = creekGrad;
+      ctx.beginPath();
+      ctx.moveTo(1110, 250);
+      ctx.quadraticCurveTo(1070, 410, 1120, 560);
+      ctx.quadraticCurveTo(1148, 645, 1105, 720);
+      ctx.lineTo(WORLD_W, 720);
+      ctx.lineTo(WORLD_W, 240);
+      ctx.closePath();
+      ctx.fill();
+
+      // Animated water ripples
+      ctx.strokeStyle = 'rgba(255, 252, 240, 0.45)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        const ry = 310 + ((i * 68 + animTime * 24) % 390);
+        const rx = 1126 + Math.sin(ry * 0.03) * 14;
+        ctx.beginPath();
+        ctx.moveTo(rx - 14, ry);
+        ctx.quadraticCurveTo(rx, ry - 4, rx + 14, ry);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Background framing peach trees at far left & upper center-right
+      drawScenicPeachTree(84, 305, 0.95);
+      drawScenicPeachTree(758, 294, 0.85);
+      drawScenicPeachTree(1095, 305, 0.78);
+    }
+
+    function drawScenicPeachTree(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      const sway = Math.sin(animTime * 1.4 + x * 0.02) * 2.5;
+      // Shadow
+      ctx.fillStyle = 'rgba(42, 62, 38, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 34, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Trunk
+      ctx.strokeStyle = '#6B4A3A';
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 10);
+      ctx.quadraticCurveTo(-4, -18, 4 + sway * 0.3, -44);
+      ctx.stroke();
+      // Branches
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.lineTo(-22 + sway * 0.5, -42);
+      ctx.moveTo(2, -30);
+      ctx.lineTo(24 + sway * 0.5, -48);
+      ctx.stroke();
+      // Pink blossom clusters
+      const puffs = [
+        [-22, -48, 22, '#F7B7C2'],
+        [20, -52, 23, '#F4A6B4'],
+        [0, -64, 27, '#FBCBD4'],
+        [-6, -42, 18, '#F298A8'],
+        [14, -38, 16, '#FAD5DC']
+      ];
+      for (let i = 0; i < puffs.length; i++) {
+        ctx.fillStyle = puffs[i][3];
+        ctx.beginPath();
+        ctx.arc(puffs[i][0] + sway, puffs[i][1], puffs[i][2], 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawBuildings(state, sky) {
+      // 1. Kitchen Cottage (农家灶台)
+      const k = BUILDINGS.kitchen;
+      ctx.save();
+      if (hoverBuilding === 'kitchen') {
+        ctx.shadowColor = 'rgba(255, 224, 140, 0.75)';
+        ctx.shadowBlur = 16;
+      }
+      // Shadow
+      ctx.fillStyle = 'rgba(40, 56, 36, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(k.x + 82, k.y + 108, 76, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stone chimney
+      ctx.fillStyle = '#8F8A7E';
+      ctx.fillRect(k.x + 28, k.y + 8, 18, 44);
+      ctx.fillStyle = '#6D685E';
+      ctx.fillRect(k.x + 25, k.y + 4, 24, 7);
+
+      // Walls (warm lime-clay plaster)
+      ctx.fillStyle = '#F2E7CF';
+      ctx.strokeStyle = '#6E523F';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(k.x + 22, k.y + 46, 120, 62, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Timber beams
+      ctx.fillStyle = '#7D553D';
+      ctx.fillRect(k.x + 22, k.y + 46, 8, 62);
+      ctx.fillRect(k.x + 134, k.y + 46, 8, 62);
+      ctx.fillRect(k.x + 68, k.y + 62, 28, 46); // wooden doorway
+      // Warm window
+      ctx.fillStyle = sky.night > 0.35 ? '#F7C96B' : '#B79C79';
+      ctx.fillRect(k.x + 104, k.y + 66, 22, 20);
+      ctx.strokeStyle = '#6E523F';
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(k.x + 104, k.y + 66, 22, 20);
+
+      // Curved Chinese tile roof (青瓦翘檐)
+      ctx.fillStyle = '#4B636B';
+      ctx.beginPath();
+      ctx.moveTo(k.x + 4, k.y + 54);
+      ctx.quadraticCurveTo(k.x + 82, k.y + 6, k.x + 160, k.y + 54);
+      ctx.quadraticCurveTo(k.x + 82, k.y + 42, k.x + 4, k.y + 54);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#31444A';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Hanging red lantern
+      ctx.fillStyle = '#D95448';
+      ctx.beginPath();
+      ctx.ellipse(k.x + 46, k.y + 66, 7, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (sky.night > 0.3) {
+        const lg = ctx.createRadialGradient(k.x + 46, k.y + 66, 2, k.x + 46, k.y + 66, 26);
+        lg.addColorStop(0, 'rgba(255, 198, 108, 0.55)');
+        lg.addColorStop(1, 'rgba(255, 198, 108, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(k.x + 46, k.y + 66, 26, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Smoke puffs from chimney
+      for (let i = 0; i < smoke.length; i++) {
+        const s = smoke[i];
+        const alpha = (s.life / s.maxLife) * 0.45;
+        ctx.fillStyle = 'rgba(250, 246, 238, ' + alpha.toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Workshop Terrace (山间工坊)
+      const w = BUILDINGS.workshop;
+      const anyBusy = Data.WORKSHOP_ORDER.some(function (id) {
+        return state.workshops[id] && state.workshops[id].queue.length > 0;
+      });
+      const readyTotal = Data.WORKSHOP_ORDER.reduce(function (sum, id) {
+        return sum + ((state.workshops[id] && state.workshops[id].readyCount) || 0);
+      }, 0);
+
+      ctx.save();
+      if (hoverBuilding === 'workshop') {
+        ctx.shadowColor = 'rgba(255, 224, 140, 0.75)';
+        ctx.shadowBlur = 16;
+      }
+      ctx.fillStyle = 'rgba(40, 56, 36, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(w.x + 92, w.y + 114, 84, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Workshop wooden pavilion
+      ctx.fillStyle = '#EBD9B7';
+      ctx.strokeStyle = '#6B4C3B';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(w.x + 28, w.y + 48, 126, 62, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Spinning stone mill wheel on right side of workshop
+      const wx = w.x + 150;
+      const wy = w.y + 84;
+      ctx.save();
+      ctx.translate(wx, wy);
+      ctx.rotate(anyBusy ? animTime * 2.2 : animTime * 0.25);
+      ctx.strokeStyle = '#7E5A40';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI * 2 * i) / 6;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ang) * 22, Math.sin(ang) * 22);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#B89B74';
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Stone mill inside front open bay
+      ctx.fillStyle = '#9E9E96';
+      ctx.beginPath();
+      ctx.ellipse(w.x + 86, w.y + 92, 22, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#B8B7AE';
+      ctx.beginPath();
+      ctx.ellipse(w.x + 86, w.y + 84, 20, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Thatched / warm cedar roof
+      ctx.fillStyle = '#A67846';
+      ctx.beginPath();
+      ctx.moveTo(w.x + 12, w.y + 56);
+      ctx.quadraticCurveTo(w.x + 92, w.y + 8, w.x + 172, w.y + 56);
+      ctx.quadraticCurveTo(w.x + 92, w.y + 44, w.x + 12, w.y + 56);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#6E4C2A';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      if (readyTotal > 0) {
+        drawFloatingBadge(w.x + 92, w.y + 8, '✨ 成品 x' + readyTotal, '#D95448');
+      }
+
+      // 3. Dandelion Post & Mountain Gate (蒲公英驿站)
+      const o = BUILDINGS.orders;
+      ctx.save();
+      if (hoverBuilding === 'orders') {
+        ctx.shadowColor = 'rgba(255, 224, 140, 0.75)';
+        ctx.shadowBlur = 16;
+      }
+      ctx.fillStyle = 'rgba(40, 56, 36, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(o.x + 85, o.y + 112, 74, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wooden paifang archway posts
+      ctx.fillStyle = '#8C533D';
+      ctx.fillRect(o.x + 36, o.y + 38, 10, 72);
+      ctx.fillRect(o.x + 126, o.y + 38, 10, 72);
+      // Crossbeam
+      ctx.fillStyle = '#A35F44';
+      ctx.fillRect(o.x + 24, o.y + 36, 124, 12);
+      // Curved tiled canopy
+      ctx.fillStyle = '#4B636B';
+      ctx.beginPath();
+      ctx.moveTo(o.x + 14, o.y + 38);
+      ctx.quadraticCurveTo(o.x + 86, o.y + 8, o.x + 158, o.y + 38);
+      ctx.closePath();
+      ctx.fill();
+
+      // Noticeboard beside gate
+      ctx.fillStyle = '#E8D5AE';
+      ctx.strokeStyle = '#735036';
+      ctx.lineWidth = 2;
+      ctx.fillRect(o.x + 56, o.y + 62, 58, 38);
+      ctx.strokeRect(o.x + 56, o.y + 62, 58, 38);
+      // Mini paper slips on noticeboard
+      ctx.fillStyle = '#FFF9EC';
+      ctx.fillRect(o.x + 62, o.y + 68, 14, 18);
+      ctx.fillRect(o.x + 80, o.y + 69, 14, 18);
+      ctx.fillRect(o.x + 97, o.y + 68, 12, 18);
+
+      // Visiting Guest avatar if present!
+      if (state.guest) {
+        const gx = o.x + 22;
+        const gy = o.y + 98 + Math.sin(animTime * 3) * 1.8;
+        // Robe
+        ctx.fillStyle = '#5B848C';
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 11, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Head
+        ctx.fillStyle = '#FCE1C8';
+        ctx.beginPath();
+        ctx.arc(gx, gy - 16, 9, 0, Math.PI * 2);
+        ctx.fill();
+        // Hair bun
+        ctx.fillStyle = '#3B322C';
+        ctx.beginPath();
+        ctx.arc(gx, gy - 24, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        // Craving dish bubble
+        const dish = Data.RECIPES[state.guest.dishId];
+        if (dish) {
+          drawFloatingBadge(gx, gy - 44, '食客求 ' + dish.icon, '#C96838');
+        }
+      }
+      ctx.restore();
+
+      // Check deliverable order count
+      const deliverable = state.orders.filter(function (ord) {
+        return Engine.hasItems(state, ord.reqs);
+      }).length;
+      if (deliverable > 0) {
+        drawFloatingBadge(o.x + 96, o.y + 4, '📮 可交付 x' + deliverable, '#3E8A63');
+      }
+
+      // Subtle architectural plaques
+      drawSignPlaque(k.x + 82, k.y + 124, k.label);
+      drawSignPlaque(w.x + 92, w.y + 128, w.label);
+      drawSignPlaque(o.x + 86, o.y + 126, o.label);
+    }
+
+    function drawSignPlaque(x, y, text) {
+      ctx.save();
+      ctx.font = '600 13px "Songti SC", "Noto Serif SC", serif';
+      const w = ctx.measureText(text).width + 18;
+      ctx.fillStyle = 'rgba(248, 241, 224, 0.88)';
+      ctx.strokeStyle = 'rgba(116, 86, 58, 0.65)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y - 11, w, 22, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#4A3628';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y + 0.5);
+      ctx.restore();
+    }
+
+    function drawFloatingBadge(x, y, text, bg) {
+      const bob = Math.sin(animTime * 4) * 3;
+      ctx.save();
+      ctx.font = '600 12px "Songti SC", "PingFang SC", sans-serif';
+      const w = ctx.measureText(text).width + 18;
+      ctx.fillStyle = bg || '#D95448';
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y - 12 + bob, w, 24, 12);
+      ctx.fill();
+      ctx.strokeStyle = '#FFF6E5';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#FFFDF8';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y + bob + 0.5);
+      ctx.restore();
+    }
+
+    function drawFarmPlots(state, uiMode) {
+      // Terraced wooden & stone frame behind plots
+      ctx.save();
+      ctx.fillStyle = 'rgba(128, 102, 72, 0.28)';
+      ctx.beginPath();
+      ctx.roundRect(FARM_ORIGIN_X - 18, FARM_ORIGIN_Y - 14, 548, 254, 24);
+      ctx.fill();
+      ctx.restore();
+
+      for (let i = 0; i < state.plots.length; i++) {
+        const plot = state.plots[i];
+        const r = getPlotRect(i);
+        const isHover = hoverPlot === i;
+
+        ctx.save();
+        if (!plot.unlocked) {
+          // Wild grassy locked plot
+          ctx.fillStyle = isHover ? 'rgba(128, 162, 102, 0.85)' : 'rgba(116, 148, 92, 0.72)';
+          ctx.strokeStyle = isHover ? '#F6E1A8' : 'rgba(78, 106, 64, 0.65)';
+          ctx.lineWidth = isHover ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.roundRect(r.x, r.y, r.w, r.h, 12);
+          ctx.fill();
+          ctx.stroke();
+
+          const reqLv = Data.PLOT_UNLOCK_LEVELS[i];
+          const cost = Data.PLOT_UNLOCK_COSTS[i];
+          ctx.fillStyle = '#FBF6E8';
+          ctx.font = '600 12px "Songti SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (state.level < reqLv) {
+            ctx.fillText('🔒 Lv.' + reqLv + ' 开垦', r.x + r.w / 2, r.y + r.h / 2);
+          } else {
+            ctx.fillText('⛏️ ' + cost + '文开垦', r.x + r.w / 2, r.y + r.h / 2);
+          }
+          ctx.restore();
+          continue;
+        }
+
+        // Unlocked soil bed
+        const soilColor = plot.watered ? '#6E4C32' : '#966C48';
+        const rimColor = isHover ? '#FBE39B' : '#6D4F35';
+        ctx.fillStyle = soilColor;
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = isHover ? 3 : 2;
+        ctx.beginPath();
+        ctx.roundRect(r.x, r.y, r.w, r.h, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tilled furrows
+        ctx.strokeStyle = plot.watered ? 'rgba(56, 36, 22, 0.45)' : 'rgba(110, 74, 46, 0.45)';
+        ctx.lineWidth = 2;
+        for (let f = 0; f < 3; f++) {
+          const fy = r.y + 18 + f * 15;
+          ctx.beginPath();
+          ctx.moveTo(r.x + 12, fy);
+          ctx.lineTo(r.x + r.w - 12, fy);
+          ctx.stroke();
+        }
+
+        // Crop rendering
+        if (plot.cropId) {
+          const crop = Data.CROPS[plot.cropId];
+          const prog = plot.progress;
+          const ready = prog >= 1;
+          const sway = Math.sin(animTime * 2.6 + i) * (ready ? 3 : 1.5);
+
+          // Draw 4 little crop tufts inside the plot
+          const tufts = [
+            [r.x + 28, r.y + 28],
+            [r.x + 76, r.y + 26],
+            [r.x + 36, r.y + 49],
+            [r.x + 84, r.y + 48]
+          ];
+          for (let t = 0; t < tufts.length; t++) {
+            const tx = tufts[t][0];
+            const ty = tufts[t][1];
+            if (prog < 0.35) {
+              // Tender sprout
+              ctx.strokeStyle = '#6FB459';
+              ctx.lineWidth = 2.2;
+              ctx.beginPath();
+              ctx.moveTo(tx, ty);
+              ctx.lineTo(tx, ty - 7);
+              ctx.stroke();
+              ctx.fillStyle = '#87CE6D';
+              ctx.beginPath();
+              ctx.ellipse(tx - 4, ty - 8, 4.5, 2.5, -0.4, 0, Math.PI * 2);
+              ctx.ellipse(tx + 4, ty - 8, 4.5, 2.5, 0.4, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (prog < 1) {
+              // Mid-growth foliage
+              const h = 10 + prog * 10;
+              ctx.strokeStyle = crop.stalkColor;
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.moveTo(tx, ty);
+              ctx.quadraticCurveTo(tx + sway * 0.5, ty - h * 0.5, tx + sway, ty - h);
+              ctx.stroke();
+              ctx.fillStyle = crop.stalkColor;
+              ctx.beginPath();
+              ctx.arc(tx + sway, ty - h, 5.5, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              // Ripe lush harvestable crop!
+              ctx.strokeStyle = crop.stalkColor;
+              ctx.lineWidth = 2.8;
+              ctx.beginPath();
+              ctx.moveTo(tx, ty + 2);
+              ctx.quadraticCurveTo(tx + sway * 0.5, ty - 10, tx + sway, ty - 20);
+              ctx.stroke();
+              ctx.fillStyle = crop.color;
+              ctx.beginPath();
+              ctx.arc(tx + sway, ty - 20, 8, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = 'rgba(255, 250, 230, 0.45)';
+              ctx.beginPath();
+              ctx.arc(tx + sway - 2, ty - 22, 2.8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          if (ready) {
+            // Golden ready shimmer ring
+            const pulse = 0.55 + Math.sin(animTime * 5 + i) * 0.35;
+            ctx.strokeStyle = 'rgba(255, 224, 114, ' + pulse.toFixed(2) + ')';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.roundRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4, 14);
+            ctx.stroke();
+
+            // Cute ready pill
+            ctx.fillStyle = 'rgba(255, 248, 225, 0.94)';
+            ctx.beginPath();
+            ctx.roundRect(r.x + r.w / 2 - 28, r.y - 10, 56, 20, 10);
+            ctx.fill();
+            ctx.fillStyle = '#9E5822';
+            ctx.font = '700 11px "PingFang SC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(crop.icon + ' 可收', r.x + r.w / 2, r.y);
+          } else {
+            // Compact progress bar at bottom of plot
+            const bw = r.w - 22;
+            ctx.fillStyle = 'rgba(34, 24, 16, 0.45)';
+            ctx.beginPath();
+            ctx.roundRect(r.x + 11, r.y + r.h - 10, bw, 5, 3);
+            ctx.fill();
+            ctx.fillStyle = plot.watered ? '#6CD4E0' : '#F3CA62';
+            ctx.beginPath();
+            ctx.roundRect(r.x + 11, r.y + r.h - 10, Math.max(4, bw * prog), 5, 3);
+            ctx.fill();
+
+            if (plot.watered) {
+              ctx.font = '12px sans-serif';
+              ctx.fillText('💧', r.x + r.w - 14, r.y + 14);
+            }
+          }
+        } else if (uiMode && uiMode.tool && uiMode.tool.indexOf('plant:') === 0 && isHover) {
+          const cid = uiMode.tool.slice(6);
+          const crop = Data.CROPS[cid];
+          if (crop) {
+            ctx.fillStyle = 'rgba(255, 249, 232, 0.88)';
+            ctx.font = '600 12px "Songti SC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('种 ' + crop.icon + crop.name, r.x + r.w / 2, r.y + r.h / 2);
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawDecorationSprite(type, cx, cy, sky) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      const sway = Math.sin(animTime * 1.8 + cx * 0.04) * 2;
+
+      if (type === 'peach_tree') {
+        drawScenicPeachTree(0, 8, 0.62);
+      } else if (type === 'bamboo') {
+        ctx.fillStyle = 'rgba(42, 64, 38, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 20, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        [-10, 0, 10].forEach(function (bx, idx) {
+          ctx.strokeStyle = idx === 1 ? '#4C8B48' : '#5E9D56';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(bx, 12);
+          ctx.quadraticCurveTo(bx + sway * 0.5, -12, bx + sway, -34 - idx * 3);
+          ctx.stroke();
+          ctx.fillStyle = '#75B865';
+          ctx.beginPath();
+          ctx.ellipse(bx + sway + 6, -24 - idx * 2, 8, 3, -0.4, 0, Math.PI * 2);
+          ctx.ellipse(bx + sway - 6, -16, 7, 2.8, 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (type === 'stone_lantern') {
+        ctx.fillStyle = 'rgba(42, 64, 38, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 15, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#9D9C92';
+        ctx.fillRect(-5, -12, 10, 22);
+        ctx.fillRect(-10, 8, 20, 5);
+        // Lantern chamber
+        ctx.fillStyle = sky.night > 0.25 ? '#FFDA79' : '#E7DEC8';
+        ctx.fillRect(-7, -23, 14, 11);
+        // Pagoda cap
+        ctx.fillStyle = '#7E7F76';
+        ctx.beginPath();
+        ctx.moveTo(-14, -22);
+        ctx.lineTo(0, -33);
+        ctx.lineTo(14, -22);
+        ctx.closePath();
+        ctx.fill();
+        if (sky.night > 0.2) {
+          const glow = ctx.createRadialGradient(0, -18, 2, 0, -18, 34);
+          glow.addColorStop(0, 'rgba(255, 214, 118, 0.65)');
+          glow.addColorStop(1, 'rgba(255, 214, 118, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(0, -18, 34, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (type === 'red_lantern') {
+        ctx.strokeStyle = '#6E4632';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-8, 12);
+        ctx.lineTo(-8, -30);
+        ctx.lineTo(10, -30);
+        ctx.stroke();
+        ctx.fillStyle = '#DE4E40';
+        ctx.beginPath();
+        ctx.ellipse(8 + sway * 0.4, -18, 9, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#F5C954';
+        ctx.fillRect(4 + sway * 0.4, -29, 8, 3);
+        ctx.fillRect(4 + sway * 0.4, -8, 8, 3);
+        if (sky.night > 0.2) {
+          const glow = ctx.createRadialGradient(8, -18, 2, 8, -18, 36);
+          glow.addColorStop(0, 'rgba(255, 168, 96, 0.6)');
+          glow.addColorStop(1, 'rgba(255, 168, 96, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(8, -18, 36, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (type === 'lotus_pond') {
+        ctx.fillStyle = '#8F9689';
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 30, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#59A6A8';
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 26, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Lotus pads & flower
+        ctx.fillStyle = '#5BA262';
+        ctx.beginPath();
+        ctx.ellipse(-10, 4, 8, 4.5, 0.2, 0, Math.PI * 2);
+        ctx.ellipse(11, 7, 7, 4, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#F89FB6';
+        ctx.beginPath();
+        ctx.arc(-10, 1, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        // Little swimming koi
+        const kx = Math.cos(animTime * 1.6 + cx) * 10;
+        const ky = 4 + Math.sin(animTime * 1.6 + cx) * 4;
+        ctx.fillStyle = '#F26B43';
+        ctx.beginPath();
+        ctx.ellipse(kx, ky, 4, 2, animTime * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (type === 'swing') {
+        ctx.strokeStyle = '#7A4F38';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-18, 12);
+        ctx.lineTo(-14, -26);
+        ctx.lineTo(14, -26);
+        ctx.lineTo(18, 12);
+        ctx.stroke();
+        const sw = Math.sin(animTime * 2.2) * 5;
+        ctx.strokeStyle = '#C9A87C';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-7, -26);
+        ctx.lineTo(-7 + sw, -2);
+        ctx.moveTo(7, -26);
+        ctx.lineTo(7 + sw, -2);
+        ctx.stroke();
+        ctx.fillStyle = '#B87A4B';
+        ctx.fillRect(-10 + sw, -3, 20, 4);
+      } else if (type === 'pavilion') {
+        ctx.fillStyle = 'rgba(42, 64, 38, 0.26)';
+        ctx.beginPath();
+        ctx.ellipse(0, 13, 30, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Stone base
+        ctx.fillStyle = '#D7D0BE';
+        ctx.fillRect(-24, 4, 48, 9);
+        // Red pillars
+        ctx.fillStyle = '#A84239';
+        ctx.fillRect(-18, -22, 4, 26);
+        ctx.fillRect(14, -22, 4, 26);
+        // Double eaves roof
+        ctx.fillStyle = '#435C63';
+        ctx.beginPath();
+        ctx.moveTo(-30, -18);
+        ctx.quadraticCurveTo(0, -42, 30, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#537078';
+        ctx.beginPath();
+        ctx.moveTo(-20, -29);
+        ctx.quadraticCurveTo(0, -48, 20, -29);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawCourtyard(state, sky, uiMode) {
+      const isDecoMode = uiMode && uiMode.decorateMode;
+
+      // Soft courtyard terrace lawn & wooden fence accent
+      ctx.save();
+      ctx.fillStyle = sky.night > 0.5 ? 'rgba(66, 98, 70, 0.55)' : 'rgba(154, 190, 118, 0.52)';
+      ctx.strokeStyle = isDecoMode ? 'rgba(248, 224, 148, 0.85)' : 'rgba(116, 94, 66, 0.35)';
+      ctx.lineWidth = isDecoMode ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.roundRect(
+        COURT_ORIGIN_X - 10,
+        COURT_ORIGIN_Y - 10,
+        Data.COURTYARD_COLS * TILE_W + 20,
+        Data.COURTYARD_ROWS * TILE_H + 20,
+        18
+      );
+      ctx.fill();
+      ctx.stroke();
+
+      // Grid overlay when in decorate mode
+      if (isDecoMode) {
+        for (let r = 0; r < Data.COURTYARD_ROWS; r++) {
+          for (let c = 0; c < Data.COURTYARD_COLS; c++) {
+            const rect = getCourtyardRect(c, r);
+            const isH = hoverTile && hoverTile.col === c && hoverTile.row === r;
+            const occupied = state.decorations.some(function (d) { return d.col === c && d.row === r; });
+            ctx.fillStyle = isH
+              ? (occupied ? 'rgba(218, 92, 76, 0.36)' : 'rgba(255, 240, 168, 0.44)')
+              : 'rgba(255, 250, 232, 0.14)';
+            ctx.strokeStyle = isH ? '#FFF1B8' : 'rgba(255, 248, 226, 0.35)';
+            ctx.lineWidth = isH ? 2 : 1;
+            ctx.beginPath();
+            ctx.roundRect(rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4, 8);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Draw placed decorations sorted by row
+      const sorted = state.decorations.slice().sort(function (a, b) {
+        return a.row - b.row || a.col - b.col;
+      });
+      for (let i = 0; i < sorted.length; i++) {
+        const d = sorted[i];
+        const rect = getCourtyardRect(d.col, d.row);
+        drawDecorationSprite(d.type, rect.x + rect.w / 2, rect.y + rect.h * 0.62, sky);
+      }
+      ctx.restore();
+    }
+
+    function drawRadish(actor) {
+      const moving = Math.hypot(actor.tx - actor.x, actor.ty - actor.y) > 4;
+      const waddle = moving ? Math.abs(Math.sin(animTime * 9)) * 4 : Math.sin(animTime * 2.5 + actor.x) * 1.2;
+      const hopY = actor.hop > 0 ? Math.sin(actor.hop * Math.PI) * 16 : 0;
+      const x = actor.x;
+      const y = actor.y - waddle - hopY;
+
+      ctx.save();
+      // Ground shadow
+      ctx.fillStyle = 'rgba(38, 54, 34, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(actor.x, actor.y + 8, 12, 4.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.translate(x, y);
+
+      // Stubby legs
+      ctx.fillStyle = '#EFE3C8';
+      const step = moving ? Math.sin(animTime * 11) * 3 : 0;
+      ctx.beginPath();
+      ctx.ellipse(-4.5, 6 + step * 0.4, 3.2, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(4.5, 6 - step * 0.4, 3.2, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Plump pear-shaped white radish body
+      const bodyGrad = ctx.createRadialGradient(-3, -6, 2, 0, -2, 16);
+      bodyGrad.addColorStop(0, '#FFFDF7');
+      bodyGrad.addColorStop(0.75, '#F5ECD8');
+      bodyGrad.addColorStop(1, '#E6D6B8');
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = '#6E5846';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -16);
+      ctx.bezierCurveTo(13, -15, 15, 2, 0, 8);
+      ctx.bezierCurveTo(-15, 2, -13, -15, 0, -16);
+      ctx.fill();
+      ctx.stroke();
+
+      // Swaying leafy green sprout on top
+      const leafSway = Math.sin(animTime * 3.8 + actor.x) * 0.18;
+      ctx.save();
+      ctx.translate(0, -15);
+      ctx.rotate(leafSway);
+      ctx.fillStyle = '#5CA653';
+      ctx.beginPath();
+      ctx.ellipse(-5, -5, 6, 3, -0.6, 0, Math.PI * 2);
+      ctx.ellipse(5, -5, 6, 3, 0.6, 0, Math.PI * 2);
+      ctx.ellipse(0, -8, 3.5, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Signature accessory
+      const acc = actor.def.accessory;
+      if (acc === 'straw_hat') {
+        ctx.fillStyle = '#DFC178';
+        ctx.strokeStyle = '#8F6F38';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(0, -14, 15, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, -15, 7, Math.PI, 0);
+        ctx.fill();
+        ctx.stroke();
+      } else if (acc === 'chef_band') {
+        ctx.fillStyle = '#FFF9F0';
+        ctx.fillRect(-10, -13, 20, 4);
+        ctx.fillStyle = '#D95448';
+        ctx.fillRect(-3, -13, 6, 4);
+      } else if (acc === 'bib') {
+        ctx.fillStyle = '#E56B63';
+        ctx.beginPath();
+        ctx.arc(0, 1, 6.5, 0, Math.PI);
+        ctx.fill();
+      } else if (acc === 'scarf') {
+        ctx.fillStyle = '#D85A4A';
+        ctx.fillRect(-9, -1, 18, 4);
+        ctx.fillRect(4, 1, 4, 7);
+      } else if (acc === 'flower') {
+        ctx.fillStyle = '#F79CB0';
+        ctx.beginPath();
+        ctx.arc(7, -16, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFE285';
+        ctx.beginPath();
+        ctx.arc(7, -16, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Expressive cute face
+      const fx = actor.facing * 1.5;
+      ctx.fillStyle = '#3B2D24';
+      ctx.beginPath();
+      ctx.arc(-4 + fx, -6, 1.7, 0, Math.PI * 2);
+      ctx.arc(4 + fx, -6, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+      // Rosy cheeks
+      ctx.fillStyle = actor.def.cheekColor || '#F29A9A';
+      ctx.globalAlpha = 0.65;
+      ctx.beginPath();
+      ctx.ellipse(-7 + fx, -3.5, 2.6, 1.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(7 + fx, -3.5, 2.6, 1.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // Smile
+      ctx.strokeStyle = '#5A3E30';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(fx, -4.5, 2.4, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Speech bubble if active
+      if (actor.bubbleTimer > 0 && actor.bubbleText) {
+        ctx.save();
+        ctx.font = '500 12px "PingFang SC", "Songti SC", sans-serif';
+        const tw = ctx.measureText(actor.bubbleText).width + 20;
+        const bx = Math.max(20, Math.min(WORLD_W - tw - 20, x - tw / 2));
+        const by = y - 54;
+        ctx.fillStyle = 'rgba(255, 251, 240, 0.96)';
+        ctx.strokeStyle = '#8C6B4E';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tw, 26, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#473324';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(actor.bubbleText, bx + 10, by + 13);
+        ctx.restore();
+      }
+    }
+
+    function drawPetalsAndEffects(sky) {
+      // Drifting pink peach petals
+      for (let i = 0; i < petals.length; i++) {
+        const p = petals[i];
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = 'rgba(249, 184, 198, 0.82)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size, p.size * 0.56, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Dusk/Night fireflies
+      if (sky.night > 0.35) {
+        const alphaBase = (sky.night - 0.35) * 1.4;
+        for (let i = 0; i < fireflies.length; i++) {
+          const f = fireflies[i];
+          const fx = f.x + Math.sin(animTime * f.speed + f.phase) * 26;
+          const fy = f.y + Math.cos(animTime * f.speed * 0.8 + f.phase) * 14;
+          const pulse = 0.35 + 0.65 * Math.abs(Math.sin(animTime * 2.2 + f.phase));
+          const grad = ctx.createRadialGradient(fx, fy, 1, fx, fy, 12);
+          grad.addColorStop(0, 'rgba(248, 244, 152, ' + (alphaBase * pulse).toFixed(2) + ')');
+          grad.addColorStop(1, 'rgba(248, 244, 152, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 12, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Action particle bursts
+      for (let i = 0; i < bursts.length; i++) {
+        const b = bursts[i];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, b.life / b.maxLife);
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Floating text popups
+      for (let i = 0; i < floaters.length; i++) {
+        const f = floaters[i];
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (f.life / f.maxLife) * 1.5);
+        ctx.font = '700 15px "Songti SC", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = 'rgba(54, 36, 22, 0.78)';
+        ctx.strokeText(f.text, f.x, f.y);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, f.x, f.y);
+        ctx.restore();
+      }
+    }
+
+    function render(dt, uiMode) {
+      const state = getState();
+      updateVisuals(dt, state);
+      const sky = getSkyPalette(state.timeOfDay);
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Fill edges seamlessly: sky above horizon, meadow below
+      const horizonY = Math.max(0, Math.min(viewH, offsetY + 290 * scale));
+      ctx.fillStyle = sky.top;
+      ctx.fillRect(0, 0, viewW, horizonY);
+      ctx.fillStyle = sky.night > 0.5 ? '#2D4634' : '#6C9455';
+      ctx.fillRect(0, horizonY, viewW, viewH - horizonY);
+
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      drawSkyAndMountains(state, sky);
+      drawLandscapeAndStream(sky);
+      drawBuildings(state, sky);
+      drawFarmPlots(state, uiMode);
+      drawCourtyard(state, sky, uiMode);
+
+      // Draw radish spirits sorted by Y for natural depth
+      const radishList = Object.keys(actors).map(function (k) { return actors[k]; });
+      radishList.sort(function (a, b) { return a.y - b.y; });
+      for (let i = 0; i < radishList.length; i++) {
+        drawRadish(radishList[i]);
+      }
+
+      drawPetalsAndEffects(sky);
+
+      // Gentle night blue moonlight veil
+      if (sky.night > 0.35) {
+        ctx.fillStyle = 'rgba(18, 30, 56, ' + ((sky.night - 0.35) * 0.24).toFixed(2) + ')';
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      }
+
+      ctx.restore();
+    }
+
+    // ---------- Hit Testing & Pointer Handling ----------
+
+    function hitTestPlot(wx, wy) {
+      for (let i = 0; i < 12; i++) {
+        const r = getPlotRect(i);
+        if (wx >= r.x && wx <= r.x + r.w && wy >= r.y && wy <= r.y + r.h) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    function hitTestCourtyard(wx, wy) {
+      const col = Math.floor((wx - COURT_ORIGIN_X) / TILE_W);
+      const row = Math.floor((wy - COURT_ORIGIN_Y) / TILE_H);
+      if (col >= 0 && col < Data.COURTYARD_COLS && row >= 0 && row < Data.COURTYARD_ROWS) {
+        return { col: col, row: row };
+      }
+      return null;
+    }
+
+    function hitTestBuilding(wx, wy) {
+      const keys = Object.keys(BUILDINGS);
+      for (let i = 0; i < keys.length; i++) {
+        const b = BUILDINGS[keys[i]];
+        if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) {
+          return b.id;
+        }
+      }
+      return null;
+    }
+
+    function hitTestRadish(wx, wy) {
+      const keys = Object.keys(actors);
+      for (let i = keys.length - 1; i >= 0; i--) {
+        const a = actors[keys[i]];
+        if (Math.hypot(wx - a.x, wy - (a.y - 6)) <= 24) {
+          return a.id;
+        }
+      }
+      return null;
+    }
+
+    function handlePointerMove(e) {
+      const pt = screenToWorld(e.clientX, e.clientY);
+      hoverPlot = hitTestPlot(pt.x, pt.y);
+      hoverTile = hitTestCourtyard(pt.x, pt.y);
+      hoverBuilding = hitTestBuilding(pt.x, pt.y);
+      const radishHit = hitTestRadish(pt.x, pt.y);
+
+      canvas.style.cursor =
+        hoverPlot >= 0 || hoverBuilding || radishHit || (callbacks.isDecorateMode() && hoverTile)
+          ? 'pointer'
+          : 'default';
+
+      if (isPointerDown && hoverPlot >= 0 && !visitedPlotsDuringDrag[hoverPlot]) {
+        visitedPlotsDuringDrag[hoverPlot] = true;
+        callbacks.onPlotInteract(hoverPlot, true);
+      }
+    }
+
+    function handlePointerDown(e) {
+      const pt = screenToWorld(e.clientX, e.clientY);
+      isPointerDown = true;
+      visitedPlotsDuringDrag = {};
+
+      // Priority 1: Decorate mode courtyard click
+      if (callbacks.isDecorateMode()) {
+        const tile = hitTestCourtyard(pt.x, pt.y);
+        if (tile) {
+          callbacks.onCourtyardClick(tile.col, tile.row);
+          return;
+        }
+      }
+
+      // Priority 2: Radish spirit tap
+      const radishId = hitTestRadish(pt.x, pt.y);
+      if (radishId) {
+        callbacks.onRadishTap(radishId);
+        return;
+      }
+
+      // Priority 3: Farm plot click (and drag-sweep!)
+      const plotIdx = hitTestPlot(pt.x, pt.y);
+      if (plotIdx >= 0) {
+        visitedPlotsDuringDrag[plotIdx] = true;
+        callbacks.onPlotInteract(plotIdx, false);
+        return;
+      }
+
+      // Priority 4: Buildings
+      const bId = hitTestBuilding(pt.x, pt.y);
+      if (bId) {
+        callbacks.onBuildingClick(bId);
+        return;
+      }
+
+      // Priority 5: Clicking courtyard when not in decorate mode hints decorate drawer
+      const tile = hitTestCourtyard(pt.x, pt.y);
+      if (tile) {
+        callbacks.onCourtyardClick(tile.col, tile.row);
+      }
+    }
+
+    function handlePointerUp() {
+      isPointerDown = false;
+      visitedPlotsDuringDrag = {};
+    }
+
+    canvas.addEventListener('pointermove', handlePointerMove);
+    canvas.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('resize', resize);
+    resize();
+
+    return {
+      render: render,
+      resize: resize,
+      showRadishBubble: showRadishBubble,
+      spawnPlotFeedback: spawnPlotFeedback,
+      spawnTileFeedback: spawnTileFeedback,
+      spawnBuildingFeedback: spawnBuildingFeedback
+    };
+  }
+
+  root.TaoyuanRenderer = createRenderer;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+(function (root) {
+  'use strict';
+
+  const Data = root.TaoyuanData;
+  const Engine = root.TaoyuanEngine;
+  const SAVE_KEY = 'taoyuan_singleplayer_save_v1';
+
+  function initGame() {
+    const audio = root.TaoyuanAudio();
+
+    // Load or initialize state
+    let state;
+    let offlineSec = 0;
+    try {
+      const saved = root.localStorage ? root.localStorage.getItem(SAVE_KEY) : null;
+      if (saved) {
+        const loaded = Engine.deserializeState(saved, Date.now());
+        state = loaded.state;
+        offlineSec = loaded.offlineSec;
+      } else {
+        state = Engine.createInitialState();
+      }
+    } catch (e) {
+      state = Engine.createInitialState();
+    }
+
+    // UI state
+    let selectedSeed = 'wheat';
+    let timeSpeed = 1;
+    let openModal = null; // 'workshop' | 'kitchen' | 'orders' | 'bag' | 'settings' | 'levelup'
+    let bagTab = 'warehouse'; // 'warehouse' | 'radishes'
+    let decorateMode = false;
+    let selectedDeco = 'peach_tree'; // or '__remove__'
+    let lastLevelUpInfo = null;
+    let dirtySave = false;
+    let saveTimer = 0;
+    let modalRefreshTimer = 0;
+
+    // DOM refs
+    const canvas = document.getElementById('game-canvas');
+    const elLevelSeal = document.getElementById('hud-level-seal');
+    const elXpFill = document.getElementById('hud-xp-fill');
+    const elXpText = document.getElementById('hud-xp-text');
+    const elCoins = document.getElementById('hud-coins');
+    const elComfort = document.getElementById('hud-comfort');
+    const elComfortBonus = document.getElementById('hud-comfort-bonus');
+    const elShichen = document.getElementById('hud-shichen');
+    const elSpeedBtn = document.getElementById('btn-speed');
+    const elMuteBtn = document.getElementById('btn-mute');
+    const elSeedBar = document.getElementById('seed-bar');
+    const elHarvestAllBtn = document.getElementById('btn-harvest-all');
+    const elDecoBanner = document.getElementById('deco-banner');
+    const elDecoNavBtn = document.getElementById('nav-deco');
+    const elBadgeWorkshop = document.getElementById('badge-workshop');
+    const elBadgeKitchen = document.getElementById('badge-kitchen');
+    const elBadgeOrders = document.getElementById('badge-orders');
+    const elModalBackdrop = document.getElementById('modal-backdrop');
+    const elModalTitle = document.getElementById('modal-title');
+    const elModalBody = document.getElementById('modal-body');
+    const elToastStack = document.getElementById('toast-stack');
+
+    function showToast(msg) {
+      const div = document.createElement('div');
+      div.className = 'toast';
+      div.textContent = msg;
+      elToastStack.appendChild(div);
+      setTimeout(function () {
+        if (div.parentNode) div.parentNode.removeChild(div);
+      }, 2400);
+    }
+
+    function saveNow() {
+      try {
+        if (root.localStorage) {
+          root.localStorage.setItem(SAVE_KEY, Engine.serializeState(state));
+        }
+      } catch (e) {
+        // Ignore storage quota errors
+      }
+      dirtySave = false;
+    }
+
+    function markDirty() {
+      dirtySave = true;
+    }
+
+    function handleLevelUps(levelUps) {
+      if (!levelUps || levelUps.length === 0) return;
+      audio.playLevelUp();
+      lastLevelUpInfo = levelUps[levelUps.length - 1];
+      openModal = 'levelup';
+      renderModal();
+      renderSeedBar();
+      renderDecoBanner();
+    }
+
+    const renderer = root.TaoyuanRenderer(
+      canvas,
+      function () { return state; },
+      {
+        isDecorateMode: function () { return decorateMode; },
+        onPlotInteract: function (plotIndex, isDrag) {
+          const plot = state.plots[plotIndex];
+          if (!plot) return;
+
+          // Locked plot -> unlock on direct click (not accidental drag)
+          if (!plot.unlocked) {
+            if (isDrag) return;
+            const res = Engine.unlockPlot(state, plotIndex);
+            if (res.ok) {
+              audio.playCoin();
+              renderer.spawnPlotFeedback(plotIndex, '⛏️ 开垦成功!', '#F7E096');
+              handleLevelUps(res.levelUps);
+              markDirty();
+              updateHud();
+            } else if (res.reason === 'level_locked') {
+              showToast('需要桃源达到 Lv.' + res.reqLevel + ' 才能开垦这块梯田');
+            } else if (res.reason === 'insufficient_coins') {
+              showToast('铜钱不足，开垦需要 ' + res.cost + ' 文');
+            }
+            return;
+          }
+
+          // Ready crop -> always harvest!
+          if (plot.cropId && plot.progress >= 1) {
+            const h = Engine.harvestPlot(state, plotIndex);
+            if (h.ok) {
+              audio.playHarvest();
+              const crop = Data.CROPS[h.cropId];
+              renderer.spawnPlotFeedback(plotIndex, '+' + h.yieldCount + ' ' + crop.icon + crop.name, '#FFE88A');
+              handleLevelUps(h.levelUps);
+              markDirty();
+              updateHud();
+            }
+            return;
+          }
+
+          // Growing dry crop -> water to boost!
+          if (plot.cropId && plot.progress < 1) {
+            if (!plot.watered) {
+              const w = Engine.waterPlot(state, plotIndex);
+              if (w.ok) {
+                audio.playWater();
+                renderer.spawnPlotFeedback(plotIndex, '💧 浇水加速!', '#9FE8F5');
+                markDirty();
+              }
+            } else if (!isDrag) {
+              const crop = Data.CROPS[plot.cropId];
+              showToast(crop.name + '正在茁壮成长（' + Math.round(plot.progress * 100) + '%）');
+            }
+            return;
+          }
+
+          // Empty plot -> plant selected seed!
+          if (!plot.cropId) {
+            const p = Engine.plantPlot(state, plotIndex, selectedSeed);
+            if (p.ok) {
+              audio.playPlant();
+              const crop = Data.CROPS[selectedSeed];
+              renderer.spawnPlotFeedback(plotIndex, '播下 ' + crop.icon, '#B6F29E');
+              markDirty();
+              updateHud();
+            } else if (!isDrag) {
+              if (p.reason === 'insufficient_coins') {
+                showToast('铜钱不足，可以先交付订单或出售仓房作物~');
+              } else if (p.reason === 'level_locked') {
+                showToast('该作物尚未解锁');
+              }
+            }
+          }
+        },
+        onBuildingClick: function (buildingId) {
+          audio.playClick();
+          setDecorateMode(false);
+          openModal = buildingId;
+          renderModal();
+        },
+        onRadishTap: function (radishId) {
+          const res = Engine.interactRadish(state, radishId);
+          if (res.ok) {
+            audio.playRadish();
+            renderer.showRadishBubble(radishId, res.name + '：' + res.line);
+            if (res.bonusCoins > 0) {
+              showToast('摸了摸' + res.name + '，开心掉落 +' + res.bonusCoins + '文 铜钱！');
+              handleLevelUps(res.levelUps);
+            }
+            markDirty();
+            updateHud();
+          }
+        },
+        onCourtyardClick: function (col, row) {
+          if (!decorateMode) {
+            setDecorateMode(true);
+            showToast('已进入庭院装扮模式，点击草地空位即可摆放摆件~');
+            return;
+          }
+          if (selectedDeco === '__remove__') {
+            const rem = Engine.removeDecoration(state, col, row);
+            if (rem.ok) {
+              audio.playCoin();
+              renderer.spawnTileFeedback(col, row, '收回 +' + rem.refund + '文', '#F6D788');
+              markDirty();
+              updateHud();
+            } else {
+              showToast('这格草地上没有可收回的摆件');
+            }
+            return;
+          }
+          const placed = Engine.placeDecoration(state, selectedDeco, col, row);
+          if (placed.ok) {
+            audio.playHarvest();
+            const def = Data.DECORATIONS[selectedDeco];
+            renderer.spawnTileFeedback(col, row, def.icon + ' 舒适度+' + def.comfort, '#FFD4E0');
+            if (placed.newRadishes && placed.newRadishes.length > 0) {
+              showToast('🎉 新伙伴「' + placed.newRadishes[0].name + '」来到萝萝山啦！');
+            }
+            handleLevelUps(placed.levelUps);
+            markDirty();
+            updateHud();
+          } else if (placed.reason === 'tile_occupied') {
+            showToast('这格已经有摆件了，可切换到「收回」模式移走');
+          } else if (placed.reason === 'insufficient_coins') {
+            showToast('铜钱不足，去完成几个订单攒攒钱吧~');
+          } else if (placed.reason === 'level_locked') {
+            showToast('桃源等级不足，暂未解锁该摆件');
+          }
+        }
+      }
+    );
+
+    function setDecorateMode(flag) {
+      decorateMode = !!flag;
+      elDecoBanner.classList.toggle('open', decorateMode);
+      elDecoNavBtn.classList.toggle('active', decorateMode);
+      if (decorateMode) {
+        openModal = null;
+        elModalBackdrop.classList.remove('open');
+        renderDecoBanner();
+      }
+    }
+
+    function renderSeedBar() {
+      elSeedBar.innerHTML = '';
+      Data.CROP_ORDER.forEach(function (cid) {
+        const crop = Data.CROPS[cid];
+        const locked = state.level < crop.unlockLevel;
+        const btn = document.createElement('button');
+        btn.className = 'seed-pill' + (selectedSeed === cid ? ' selected' : '') + (locked ? ' locked' : '');
+        btn.title = crop.name + ' · 生长' + crop.growTime + '秒 · ' + crop.desc;
+        btn.innerHTML =
+          '<span class="seed-icon">' + crop.icon + '</span>' +
+          '<span class="seed-name">' + crop.name + '</span>' +
+          '<span class="seed-cost">' + (locked ? 'Lv.' + crop.unlockLevel : crop.seedCost + '文') + '</span>';
+        btn.addEventListener('click', function () {
+          if (locked) {
+            showToast(crop.name + '将在桃源 Lv.' + crop.unlockLevel + ' 解锁');
+            return;
+          }
+          audio.playClick();
+          selectedSeed = cid;
+          setDecorateMode(false);
+          renderSeedBar();
+        });
+        elSeedBar.appendChild(btn);
+      });
+    }
+
+    function renderDecoBanner() {
+      elDecoBanner.innerHTML = '';
+
+      const exitBtn = document.createElement('button');
+      exitBtn.className = 'deco-chip';
+      exitBtn.textContent = '✓ 完成装扮';
+      exitBtn.addEventListener('click', function () {
+        audio.playClick();
+        setDecorateMode(false);
+      });
+      elDecoBanner.appendChild(exitBtn);
+
+      const remBtn = document.createElement('button');
+      remBtn.className = 'deco-chip danger' + (selectedDeco === '__remove__' ? ' selected' : '');
+      remBtn.textContent = '🧹 收回(返60%)';
+      remBtn.addEventListener('click', function () {
+        audio.playClick();
+        selectedDeco = '__remove__';
+        renderDecoBanner();
+      });
+      elDecoBanner.appendChild(remBtn);
+
+      Data.DECORATION_ORDER.forEach(function (did) {
+        const def = Data.DECORATIONS[did];
+        const locked = state.level < def.unlockLevel;
+        const btn = document.createElement('button');
+        btn.className =
+          'deco-chip' +
+          (selectedDeco === did ? ' selected' : '') +
+          (locked ? ' locked' : '');
+        btn.textContent =
+          def.icon + ' ' + def.name + (locked ? ' (Lv.' + def.unlockLevel + ')' : ' ' + def.cost + '文 · +' + def.comfort);
+        btn.addEventListener('click', function () {
+          if (locked) {
+            showToast(def.name + '将在 Lv.' + def.unlockLevel + ' 解锁');
+            return;
+          }
+          audio.playClick();
+          selectedDeco = did;
+          renderDecoBanner();
+        });
+        elDecoBanner.appendChild(btn);
+      });
+    }
+
+    function formatReqTags(reqs) {
+      return Object.keys(reqs)
+        .map(function (itemId) {
+          const meta = Data.ITEMS[itemId] || { name: itemId, icon: '📦' };
+          const have = state.inventory[itemId] || 0;
+          const need = reqs[itemId];
+          const ok = have >= need;
+          return (
+            '<span class="req-tag ' + (ok ? 'ok' : 'miss') + '">' +
+            meta.icon + ' ' + meta.name + ' ' + have + '/' + need +
+            '</span>'
+          );
+        })
+        .join('');
+    }
+
+    function renderModal() {
+      if (!openModal) {
+        elModalBackdrop.classList.remove('open');
+        return;
+      }
+      elModalBackdrop.classList.add('open');
+
+      if (openModal === 'workshop') {
+        elModalTitle.innerHTML = '⚙️ 山间工坊';
+        let html = '<p class="section-hint">将梯田收获的原料送入工坊细作，每个工坊最多可排 3 份工单，离线也会继续运转。</p><div class="card-grid">';
+        Data.WORKSHOP_ORDER.forEach(function (wid) {
+          const def = Data.WORKSHOPS[wid];
+          const ws = state.workshops[wid];
+          const lockedLevel = state.level < def.unlockLevel;
+          if (!ws.unlocked) {
+            html +=
+              '<div class="item-card ' + (lockedLevel ? 'locked' : '') + '">' +
+              '<div><div class="card-head"><span class="card-name">' + def.icon + ' ' + def.name + '</span><span class="stat-sub">产：' + def.productIcon + def.productName + '</span></div>' +
+              '<div class="card-desc">' + def.desc + '</div></div>' +
+              '<div class="card-actions"><span class="stat-sub">' + (lockedLevel ? '需要 Lv.' + def.unlockLevel : '建造花费 ' + def.unlockCost + ' 文') + '</span>' +
+              '<button class="btn btn-gold" data-action="unlock-ws" data-id="' + wid + '" ' + (lockedLevel || state.coins < def.unlockCost ? 'disabled' : '') + '>修建工坊</button></div>' +
+              '</div>';
+          } else {
+            const canMake = Engine.hasItems(state, def.inputs) && ws.queue.length < Data.WORKSHOP_MAX_QUEUE;
+            let statusText = '空闲中';
+            if (ws.queue.length > 0) {
+              const cur = ws.queue[0];
+              const rem = Math.max(0, Math.ceil(cur.duration - cur.elapsed));
+              statusText = '加工中：剩 ' + rem + '秒（队列 ' + ws.queue.length + '/' + Data.WORKSHOP_MAX_QUEUE + '）';
+            }
+            html +=
+              '<div class="item-card ' + (ws.readyCount > 0 ? 'highlight' : '') + '">' +
+              '<div><div class="card-head"><span class="card-name">' + def.icon + ' ' + def.name + ' → ' + def.productIcon + def.productName + '</span><span class="stat-sub">' + def.duration + '秒</span></div>' +
+              '<div class="card-desc">' + statusText + '</div></div>' +
+              '<div class="req-row">' + formatReqTags(def.inputs) + '</div>' +
+              '<div class="card-actions">' +
+              (ws.readyCount > 0
+                ? '<button class="btn btn-gold" data-action="collect-ws" data-id="' + wid + '">收取 ' + def.productIcon + '×' + ws.readyCount + '</button>'
+                : '<span class="stat-sub">仓房存量：' + (state.inventory[def.productId] || 0) + '</span>') +
+              '<button class="btn btn-primary" data-action="start-ws" data-id="' + wid + '" ' + (canMake ? '' : 'disabled') + '>开始加工</button>' +
+              '</div></div>';
+          }
+        });
+        html += '</div>';
+        elModalBody.innerHTML = html;
+      } else if (openModal === 'kitchen') {
+        elModalTitle.innerHTML = '🍳 农家灶台';
+        const guestDishId = state.guest ? state.guest.dishId : null;
+        let html = '<p class="section-hint">柴火生烟，现炒现出锅！做好的热菜可用来交付蒲公英订单，或招待山门来访的食客。</p><div class="card-grid">';
+        Data.RECIPE_ORDER.forEach(function (rid) {
+          const r = Data.RECIPES[rid];
+          const locked = state.level < r.unlockLevel;
+          const canCook = !locked && Engine.hasItems(state, r.inputs);
+          const isWanted = guestDishId === rid;
+          html +=
+            '<div class="item-card ' + (locked ? 'locked' : (isWanted ? 'highlight' : '')) + '">' +
+            '<div><div class="card-head"><span class="card-name">' + r.icon + ' ' + r.name + (isWanted ? ' <span class="req-tag ok">食客想吃</span>' : '') + '</span><span class="stat-sub">+' + r.xp + '经验</span></div>' +
+            '<div class="card-desc">' + r.desc + '</div></div>' +
+            '<div class="req-row">' + formatReqTags(r.inputs) + '</div>' +
+            '<div class="card-actions"><span class="stat-sub">' + (locked ? 'Lv.' + r.unlockLevel + ' 解锁' : '已有：' + (state.inventory[rid] || 0) + ' 份') + '</span>' +
+            '<button class="btn btn-primary" data-action="cook" data-id="' + rid + '" ' + (canCook ? '' : 'disabled') + '>生火下厨</button></div>' +
+            '</div>';
+        });
+        html += '</div>';
+        elModalBody.innerHTML = html;
+      } else if (openModal === 'orders') {
+        elModalTitle.innerHTML = '📮 蒲公英订单与来访食客';
+        const bonusPct = Math.round(Engine.getComfortBonusRate(state) * 100);
+        let html = '<p class="section-hint">当前庭院舒适度提供 <strong>+' + bonusPct + '%</strong> 铜钱加成（装扮庭院可进一步提升）。</p>';
+
+        // Visiting Guest card
+        if (state.guest) {
+          const g = state.guest;
+          const dish = Data.RECIPES[g.dishId];
+          const gReq = {};
+          gReq[g.dishId] = g.qty;
+          const canServe = Engine.hasItems(state, gReq);
+          const payout = Math.round(g.rewardCoins * (1 + Engine.getComfortBonusRate(state)));
+          html +=
+            '<div class="item-card highlight">' +
+            '<div class="card-head"><span class="card-name">🏮 山门食客 · ' + g.villagerName + '（' + g.villagerRole + '）</span>' +
+            '<span class="stat-sub">停留 ' + Math.max(1, Math.ceil(g.remainingTime)) + '秒</span></div>' +
+            '<div class="card-desc">「闻到灶台飘香，特来求一碗热腾腾的 ' + dish.name + '！」</div>' +
+            '<div class="req-row">' + formatReqTags(gReq) + '</div>' +
+            '<div class="card-actions"><span class="stat-val">赏金：🪙 ' + payout + ' 文 · ✨ ' + g.rewardXp + ' 经验</span>' +
+            '<button class="btn btn-gold" data-action="serve-guest" ' + (canServe ? '' : 'disabled') + '>端菜招待</button></div>' +
+            '</div>';
+        } else {
+          html += '<div class="item-card"><div class="card-desc">山门清静，下一位食客正在上山途中（约 ' + Math.max(1, Math.ceil(state.guestCooldown)) + ' 秒后到达）…</div></div>';
+        }
+
+        // 3 Dandelion villager orders
+        html += '<div class="card-grid">';
+        state.orders.forEach(function (ord) {
+          const canFulfill = Engine.hasItems(state, ord.reqs);
+          const payout = Math.round(ord.rewardCoins * (1 + Engine.getComfortBonusRate(state)));
+          html +=
+            '<div class="item-card ' + (canFulfill ? 'highlight' : '') + '">' +
+            '<div><div class="card-head"><span class="card-name">📜 ' + ord.villagerName + '</span><span class="stat-sub">' + ord.villagerRole + '</span></div>' +
+            '<div class="card-desc">' + ord.greeting + '</div></div>' +
+            '<div class="req-row">' + formatReqTags(ord.reqs) + '</div>' +
+            '<div class="card-actions"><span class="stat-val">🪙 ' + payout + ' · ✨ ' + ord.rewardXp + '</span>' +
+            '<div style="display:flex;gap:6px;">' +
+            '<button class="btn btn-outline" data-action="refresh-order" data-id="' + ord.id + '" title="免费换一张订单">换单</button>' +
+            '<button class="btn btn-primary" data-action="fulfill-order" data-id="' + ord.id + '" ' + (canFulfill ? '' : 'disabled') + '>交付</button>' +
+            '</div></div></div>';
+        });
+        html += '</div>';
+        elModalBody.innerHTML = html;
+      } else if (openModal === 'bag') {
+        elModalTitle.innerHTML = '🎒 仓房与小萝卜人';
+        let html =
+          '<div class="tab-strip">' +
+          '<button class="tab-btn ' + (bagTab === 'warehouse' ? 'active' : '') + '" data-action="bag-tab" data-id="warehouse">仓房物资</button>' +
+          '<button class="tab-btn ' + (bagTab === 'radishes' ? 'active' : '') + '" data-action="bag-tab" data-id="radishes">萝萝名册（' + Engine.getUnlockedRadishes(state).length + '/' + Data.RADISHES.length + '）</button>' +
+          '</div>';
+
+        if (bagTab === 'warehouse') {
+          const itemIds = Object.keys(state.inventory).filter(function (k) { return state.inventory[k] > 0; });
+          if (itemIds.length === 0) {
+            html += '<p class="section-hint">仓房空空如也，快去梯田收割作物吧~</p>';
+          } else {
+            html += '<div class="card-grid">';
+            itemIds.forEach(function (id) {
+              const meta = Data.ITEMS[id] || { name: id, icon: '📦', sellPrice: 5 };
+              const count = state.inventory[id];
+              html +=
+                '<div class="item-card">' +
+                '<div class="card-head"><span class="card-name">' + meta.icon + ' ' + meta.name + '</span><span class="stat-val">×' + count + '</span></div>' +
+                '<div class="card-actions"><span class="stat-sub">市价 ' + meta.sellPrice + ' 文/份</span>' +
+                '<div style="display:flex;gap:6px;">' +
+                '<button class="btn btn-outline" data-action="sell-one" data-id="' + id + '">卖1份</button>' +
+                (count > 1 ? '<button class="btn btn-gold" data-action="sell-all" data-id="' + id + '">全卖(' + (meta.sellPrice * count) + '文)</button>' : '') +
+                '</div></div></div>';
+            });
+            html += '</div>';
+          }
+        } else {
+          html += '<p class="section-hint">在画卷中点击小萝卜人可以互动逗趣、增加好感并获得小红包；提升桃源等级或庭院舒适度会迎回更多伙伴！</p><div class="card-grid">';
+          Data.RADISHES.forEach(function (r) {
+            const rs = state.radishState[r.id];
+            if (rs) {
+              html +=
+                '<div class="item-card highlight">' +
+                '<div class="card-head"><span class="card-name">🌱 ' + r.name + '</span><span class="req-tag ok">♥ 好感 ' + (rs.affection || 1) + '</span></div>' +
+                '<div class="card-desc">' + r.title + ' · 「' + r.lines[0] + '」</div>' +
+                '<div class="card-actions"><span class="stat-sub">已在山上安居</span>' +
+                '<button class="btn btn-primary" data-action="pet-radish" data-id="' + r.id + '">摸摸头</button></div>' +
+                '</div>';
+            } else {
+              html +=
+                '<div class="item-card locked">' +
+                '<div class="card-head"><span class="card-name">❓ ' + r.name + '</span><span class="stat-sub">' + r.title + '</span></div>' +
+                '<div class="card-desc">达到 Lv.' + r.unlockLevel + ' 或 舒适度达到 ' + r.unlockComfort + ' 时将来到萝萝山。</div>' +
+                '</div>';
+            }
+          });
+          html += '</div>';
+        }
+        elModalBody.innerHTML = html;
+      } else if (openModal === 'settings') {
+        elModalTitle.innerHTML = '📜 桃源手记与存档';
+        elModalBody.innerHTML =
+          '<p class="section-hint"><strong>上手小贴士：</strong><br>' +
+          '• <b>梯田耕种</b>：底部选好种子，点击或<b>按住拖拽扫过</b>空田即可连片播种；点击生长中的田可浇水加速；成熟后直接点击或点「一键收割」。<br>' +
+          '• <b>工坊与灶台</b>：点画卷里的农舍/工坊/驿站，或用底部按钮进入加工、下厨与交付订单。<br>' +
+          '• <b>庭院装扮</b>：点击「装扮」在右侧草地自由摆放桃树、凉亭、莲池等摆件，提升舒适度加成与迎回新萝卜人。</p>' +
+          '<div class="item-card"><div class="card-name">📊 山中岁时记</div>' +
+          '<div class="card-desc">已耕种收获 <b>' + state.stats.harvested + '</b> 份作物 · 烹制 <b>' + state.stats.cooked + '</b> 道菜肴 · 完成 <b>' + state.stats.ordersCompleted + '</b> 份订单 · 招待 <b>' + state.stats.guestsServed + '</b> 位食客 · 逗乐萝卜 <b>' + state.stats.radishPets + '</b> 次。</div></div>' +
+          '<div class="card-actions">' +
+          '<button class="btn btn-primary" data-action="manual-save">立即保存进度</button>' +
+          '<button class="btn btn-danger" data-action="reset-save">重开新存档</button>' +
+          '</div>';
+      } else if (openModal === 'levelup' && lastLevelUpInfo) {
+        elModalTitle.innerHTML = '🎊 桃源晋升 · Lv.' + lastLevelUpInfo.level;
+        const lv = lastLevelUpInfo.level;
+        const unlockedList = [];
+        Data.CROP_ORDER.forEach(function (id) {
+          if (Data.CROPS[id].unlockLevel === lv) unlockedList.push('作物：' + Data.CROPS[id].icon + Data.CROPS[id].name);
+        });
+        Data.WORKSHOP_ORDER.forEach(function (id) {
+          if (Data.WORKSHOPS[id].unlockLevel === lv) unlockedList.push('工坊：' + Data.WORKSHOPS[id].icon + Data.WORKSHOPS[id].name);
+        });
+        Data.RECIPE_ORDER.forEach(function (id) {
+          if (Data.RECIPES[id].unlockLevel === lv) unlockedList.push('食谱：' + Data.RECIPES[id].icon + Data.RECIPES[id].name);
+        });
+        Data.DECORATION_ORDER.forEach(function (id) {
+          if (Data.DECORATIONS[id].unlockLevel === lv) unlockedList.push('摆件：' + Data.DECORATIONS[id].icon + Data.DECORATIONS[id].name);
+        });
+        lastLevelUpInfo.newRadishes.forEach(function (rid) {
+          const r = Data.RADISHES.find(function (x) { return x.id === rid; });
+          if (r) unlockedList.push('新伙伴：🌱 ' + r.name);
+        });
+
+        elModalBody.innerHTML =
+          '<p class="section-hint">恭喜！你的萝萝山生机盎然，升至 <strong>Lv.' + lv + '</strong>，获赠山民贺礼 <strong>🪙 ' + lastLevelUpInfo.coinGift + ' 文</strong>！</p>' +
+          (unlockedList.length > 0
+            ? '<div class="item-card"><div class="card-name">✨ 本级新解锁</div><div class="req-row">' +
+              unlockedList.map(function (t) { return '<span class="req-tag ok">' + t + '</span>'; }).join('') +
+              '</div></div>'
+            : '') +
+          '<div class="card-actions" style="justify-content:flex-end;">' +
+          '<button class="btn btn-gold" data-action="close-modal">收下贺礼</button>' +
+          '</div>';
+      }
+    }
+
+    // Delegated click handler inside modal body
+    elModalBody.addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-action]');
+      if (!btn || btn.disabled) return;
+      const action = btn.getAttribute('data-action');
+      const id = btn.getAttribute('data-id');
+
+      if (action === 'close-modal') {
+        audio.playClick();
+        openModal = null;
+        renderModal();
+        return;
+      }
+      if (action === 'unlock-ws') {
+        const res = Engine.unlockWorkshop(state, id);
+        if (res.ok) {
+          audio.playCoin();
+          renderer.spawnBuildingFeedback('workshop', '修建 ' + Data.WORKSHOPS[id].name + '!', '#F7E096');
+          handleLevelUps(res.levelUps);
+          markDirty();
+          updateHud();
+          renderModal();
+        }
+      } else if (action === 'start-ws') {
+        const res = Engine.startWorkshopJob(state, id);
+        if (res.ok) {
+          audio.playPlant();
+          markDirty();
+          updateHud();
+          renderModal();
+        }
+      } else if (action === 'collect-ws') {
+        const res = Engine.collectWorkshopJob(state, id);
+        if (res.ok) {
+          audio.playHarvest();
+          renderer.spawnBuildingFeedback('workshop', '+' + res.count + ' ' + res.productName, '#FFE88A');
+          showToast('收取了 ' + res.count + ' 份' + res.productName + '！');
+          handleLevelUps(res.levelUps);
+          markDirty();
+          updateHud();
+          renderModal();
+        }
+      } else if (action === 'cook') {
+        const res = Engine.cookDish(state, id);
+        if (res.ok) {
+          audio.playCook();
+          renderer.spawnBuildingFeedback('kitchen', '出锅 ' + res.recipeName + '!', '#FFD28A');
+          showToast('香喷喷的「' + res.recipeName + '」出锅啦！');
+          handleLevelUps(res.levelUps);
+          markDirty();
+          updateHud();
+          renderModal();
+        }
+      } else if (action === 'fulfill-order') {
+        const res = Engine.fulfillOrder(state, id);
+        if (res.ok) {
+          audio.playCoin();
+          renderer.spawnBuildingFeedback('orders', '+' + res.coins + '文', '#FFE88A');
+          showToast('订单交付成功！获得 ' + res.coins + ' 文铜钱与 ' + res.xp + ' 经验');
+          handleLevelUps(res.levelUps);
+          markDirty();
+          updateHud();
+          renderModal();
+        }
+      } else if (action === 'refresh-order') {
+        audio.playClick();
+        Engine.refreshOrder(state, id);
+        showToast('蒲公英带来了新订单~');
+        markDirty();
+        renderModal();
+      } else if (action === 'serve-guest') {
+        const res = Engine.serveGuest(state);
+        if (res.ok) {
+          audio.playCoin();
+          renderer.spawnBuildingFeedback('orders', '招待 +' + res.coins + '文', '#FFE88A');
+          showToast(res.villagerName + '心满意足离开，留下 ' + res.coins + ' 文赏金！');
+          handleLevelUps(res.levelUps);
+          markDirty();
+          updateHud();
+          renderModal();
+        }
+      } else if (action === 'bag-tab') {
+        audio.playClick();
+        bagTab = id;
+        renderModal();
+      } else if (action === 'sell-one' || action === 'sell-all') {
+        const qty = action === 'sell-all' ? (state.inventory[id] || 1) : 1;
+        const res = Engine.sellItem(state, id, qty);
+        if (res.ok) {
+          audio.playCoin();
+          showToast('售出获得 +' + res.coins + ' 文铜钱');
+          markDirty();
+          updateHud();
+          renderModal();
+        }
+      } else if (action === 'pet-radish') {
+        const res = Engine.interactRadish(state, id);
+        if (res.ok) {
+          audio.playRadish();
+          renderer.showRadishBubble(id, res.name + '：' + res.line);
+          showToast(res.name + '：「' + res.line + '」' + (res.bonusCoins > 0 ? ' (+' + res.bonusCoins + '文)' : ''));
+          handleLevelUps(res.levelUps);
+          markDirty();
+          updateHud();
+          renderModal();
+        }
+      } else if (action === 'manual-save') {
+        saveNow();
+        audio.playClick();
+        showToast('桃源进度已妥善保存！');
+      } else if (action === 'reset-save') {
+        if (root.confirm('确定要重新开始一段全新的萝萝山生活吗？当前存档将被清空。')) {
+          state = Engine.createInitialState();
+          selectedSeed = 'wheat';
+          saveNow();
+          openModal = null;
+          renderModal();
+          renderSeedBar();
+          updateHud();
+          showToast('已重置存档，欢迎重新来到萝萝山~');
+        }
+      }
+    });
+
+    function updateHud() {
+      elLevelSeal.textContent = 'Lv.' + state.level;
+      const prevXp = Data.LEVEL_XP[state.level - 1] || 0;
+      const nextXp = Engine.getXpForNextLevel(state.level);
+      if (nextXp === null) {
+        elXpFill.style.width = '100%';
+        elXpText.textContent = '桃源满级';
+      } else {
+        const pct = Math.max(0, Math.min(100, ((state.xp - prevXp) / (nextXp - prevXp)) * 100));
+        elXpFill.style.width = pct.toFixed(1) + '%';
+        elXpText.textContent = (state.xp - prevXp) + '/' + (nextXp - prevXp);
+      }
+
+      elCoins.textContent = state.coins;
+      const comfort = Engine.computeComfort(state);
+      const bonusPct = Math.round(Engine.getComfortBonusRate(state) * 100);
+      elComfort.textContent = comfort;
+      elComfortBonus.textContent = bonusPct > 0 ? '+' + bonusPct + '%' : '';
+      elShichen.textContent = '第' + state.dayCount + '日 · ' + Engine.getShichenLabel(state.timeOfDay);
+
+      // Ready plots count
+      let readyPlots = 0;
+      for (let i = 0; i < state.plots.length; i++) {
+        if (state.plots[i].unlocked && state.plots[i].cropId && state.plots[i].progress >= 1) {
+          readyPlots += 1;
+        }
+      }
+      elHarvestAllBtn.disabled = readyPlots === 0;
+      elHarvestAllBtn.textContent = readyPlots > 0 ? '🌾 一键收割 (' + readyPlots + ')' : '🌾 一键收割';
+
+      // Notification badges
+      const wsReady = Data.WORKSHOP_ORDER.reduce(function (sum, wid) {
+        return sum + ((state.workshops[wid] && state.workshops[wid].readyCount) || 0);
+      }, 0);
+      elBadgeWorkshop.textContent = wsReady;
+      elBadgeWorkshop.classList.toggle('show', wsReady > 0);
+
+      let cookableForGuest = 0;
+      if (state.guest) {
+        const gDish = Data.RECIPES[state.guest.dishId];
+        if (gDish && (state.inventory[gDish.id] || 0) < state.guest.qty && Engine.hasItems(state, gDish.inputs)) {
+          cookableForGuest = 1;
+        }
+      }
+      elBadgeKitchen.textContent = '!';
+      elBadgeKitchen.classList.toggle('show', cookableForGuest > 0);
+
+      let readyOrders = state.orders.filter(function (o) { return Engine.hasItems(state, o.reqs); }).length;
+      if (state.guest) {
+        const req = {};
+        req[state.guest.dishId] = state.guest.qty;
+        if (Engine.hasItems(state, req)) readyOrders += 1;
+      }
+      elBadgeOrders.textContent = readyOrders;
+      elBadgeOrders.classList.toggle('show', readyOrders > 0);
+    }
+
+    // Bind static controls
+    elHarvestAllBtn.addEventListener('click', function () {
+      const res = Engine.harvestAllReady(state);
+      if (res.ok) {
+        audio.playHarvest();
+        res.harvested.forEach(function (h) {
+          const crop = Data.CROPS[h.cropId];
+          renderer.spawnPlotFeedback(h.plotIndex, '+' + h.yieldCount + ' ' + crop.icon, '#FFE88A');
+        });
+        showToast('一键丰收了 ' + res.harvested.length + ' 块梯田！');
+        handleLevelUps(res.levelUps);
+        markDirty();
+        updateHud();
+      }
+    });
+
+    elSpeedBtn.addEventListener('click', function () {
+      audio.playClick();
+      timeSpeed = timeSpeed === 1 ? 2 : 1;
+      elSpeedBtn.textContent = timeSpeed + 'x';
+      elSpeedBtn.classList.toggle('active', timeSpeed === 2);
+      showToast(timeSpeed === 2 ? '已开启 2 倍时光流速~' : '恢复悠闲 1 倍流速');
+    });
+
+    elMuteBtn.addEventListener('click', function () {
+      const muted = audio.toggleMute();
+      elMuteBtn.textContent = muted ? '🔇' : '🔊';
+    });
+
+    document.getElementById('btn-settings').addEventListener('click', function () {
+      audio.playClick();
+      setDecorateMode(false);
+      openModal = 'settings';
+      renderModal();
+    });
+
+    document.getElementById('nav-workshop').addEventListener('click', function () {
+      audio.playClick();
+      setDecorateMode(false);
+      openModal = 'workshop';
+      renderModal();
+    });
+    document.getElementById('nav-kitchen').addEventListener('click', function () {
+      audio.playClick();
+      setDecorateMode(false);
+      openModal = 'kitchen';
+      renderModal();
+    });
+    document.getElementById('nav-orders').addEventListener('click', function () {
+      audio.playClick();
+      setDecorateMode(false);
+      openModal = 'orders';
+      renderModal();
+    });
+    elDecoNavBtn.addEventListener('click', function () {
+      audio.playClick();
+      setDecorateMode(!decorateMode);
+    });
+    document.getElementById('nav-bag').addEventListener('click', function () {
+      audio.playClick();
+      setDecorateMode(false);
+      openModal = 'bag';
+      renderModal();
+    });
+
+    document.getElementById('modal-close').addEventListener('click', function () {
+      audio.playClick();
+      openModal = null;
+      renderModal();
+    });
+    elModalBackdrop.addEventListener('click', function (e) {
+      if (e.target === elModalBackdrop) {
+        openModal = null;
+        renderModal();
+      }
+    });
+
+    // Initial render
+    renderSeedBar();
+    updateHud();
+
+    if (offlineSec >= 10) {
+      showToast('欢迎回到萝萝山！离线 ' + offlineSec + ' 秒期间庄稼与工坊已继续生长~');
+    } else {
+      showToast('欢迎来到萝萝山！点击成熟小麦即可收割，点小萝卜人有惊喜~');
+    }
+
+    // Main loop
+    let lastTs = performance.now();
+    let hudTimer = 0;
+    function frame(ts) {
+      const rawDt = Math.min(0.1, (ts - lastTs) / 1000);
+      lastTs = ts;
+      const simDt = rawDt * timeSpeed;
+
+      const tickRes = Engine.tick(state, simDt);
+      if (tickRes.jobsFinished > 0) {
+        showToast('工坊有新成品出炉啦！');
+      }
+      if (tickRes.guestArrived && state.guest) {
+        showToast('🏮 ' + state.guest.villagerName + '来访山门，想品尝农家热菜！');
+      }
+
+      renderer.render(rawDt, {
+        tool: 'plant:' + selectedSeed,
+        decorateMode: decorateMode
+      });
+
+      hudTimer += rawDt;
+      if (hudTimer >= 0.4) {
+        hudTimer = 0;
+        updateHud();
+      }
+
+      if (openModal === 'workshop' || openModal === 'orders') {
+        modalRefreshTimer += rawDt;
+        if (modalRefreshTimer >= 1.0) {
+          modalRefreshTimer = 0;
+          renderModal();
+        }
+      }
+
+      saveTimer += rawDt;
+      if (saveTimer >= 5 || (dirtySave && saveTimer >= 1.2)) {
+        saveTimer = 0;
+        saveNow();
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+    window.addEventListener('beforeunload', saveNow);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initGame);
+  } else {
+    initGame();
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+  </script>
+</body>
+</html>
