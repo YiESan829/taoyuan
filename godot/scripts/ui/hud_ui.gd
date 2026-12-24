@@ -12,15 +12,19 @@ const COLOR_VERMILION := Color("#C94C3E")
 const COLOR_GOLD := Color("#E5B44B")
 const COLOR_BORDER := Color(0.50, 0.37, 0.24, 0.45)
 
+var _root_margin: MarginContainer
 var _lv_label: Label
 var _xp_bar: ProgressBar
 var _xp_label: Label
 var _coins_label: Label
 var _comfort_label: Label
 var _shichen_label: Label
+var _goals_btn: Button
 var _speed_btn: Button
-var _mute_btn: Button
+var _bgm_btn: Button
+var _sfx_btn: Button
 var _harvest_all_btn: Button
+var _seed_scroll: ScrollContainer
 var _seed_box: HBoxContainer
 var _deco_bar: PanelContainer
 var _deco_box: HBoxContainer
@@ -33,18 +37,25 @@ var _toast_panel: PanelContainer
 var _toast_timer: float = 0.0
 
 var _modal_backdrop: ColorRect
+var _modal_card: PanelContainer
+var _modal_scroll: ScrollContainer
 var _modal_title: Label
 var _modal_content: VBoxContainer
 var _current_modal: String = ""
 var _bag_tab: String = "warehouse"
+var _confirm_reset_armed: bool = false
 var _last_level_up: Dictionary = {}
 var _ui_refresh_timer: float = 0.0
+var _back_exit_timer: float = 0.0
 
 func _ready() -> void:
+	get_tree().set_auto_accept_quit(false)
 	_build_paper_atmosphere()
 	_build_hud()
 	_build_modal()
+	_apply_safe_area_and_sizes()
 
+	get_viewport().size_changed.connect(_apply_safe_area_and_sizes)
 	GameManager.state_changed.connect(_refresh_all)
 	GameManager.decorate_mode_changed.connect(_on_decorate_mode_changed)
 	GameManager.open_panel_requested.connect(_open_modal)
@@ -55,7 +66,56 @@ func _ready() -> void:
 	if GameManager.offline_welcome_sec >= 10:
 		_show_toast("欢迎回到萝萝山！离线 %d 秒期间庄稼与工坊已继续生长~" % GameManager.offline_welcome_sec)
 	else:
-		_show_toast("欢迎来到萝萝山！手指滑动梯田可连片播种收割，点小萝卜人有惊喜~")
+		_show_toast("欢迎来到萝萝山！滑过梯田可连片播种收割，双指捏合可缩放山景~")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _current_modal != "":
+			_close_modal()
+		elif GameManager.decorate_mode:
+			GameManager.set_decorate_mode(false)
+		elif _back_exit_timer > 0.0:
+			GameManager.save_game()
+			get_tree().quit()
+		else:
+			_back_exit_timer = 2.2
+			_show_toast("再按一次返回键保存并退出萝萝山")
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		GameManager.save_game()
+		get_tree().quit()
+
+func _apply_safe_area_and_sizes() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var m_left: int = 16
+	var m_right: int = 16
+	var m_top: int = 12
+	var m_bottom: int = 12
+
+	var screen_size := DisplayServer.screen_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	if screen_size.x > 0 and screen_size.y > 0 and safe.size.x > 0 and safe.size.y > 0:
+		var sx: float = vp.x / float(screen_size.x)
+		var sy: float = vp.y / float(screen_size.y)
+		m_left = maxi(16, int(ceil(float(safe.position.x) * sx)) + 8)
+		m_top = maxi(12, int(ceil(float(safe.position.y) * sy)) + 6)
+		m_right = maxi(16, int(ceil(float(screen_size.x - safe.end.x) * sx)) + 8)
+		m_bottom = maxi(12, int(ceil(float(screen_size.y - safe.end.y) * sy)) + 6)
+
+	if _root_margin != null:
+		_root_margin.add_theme_constant_override("margin_left", m_left)
+		_root_margin.add_theme_constant_override("margin_right", m_right)
+		_root_margin.add_theme_constant_override("margin_top", m_top)
+		_root_margin.add_theme_constant_override("margin_bottom", m_bottom)
+
+	if _modal_card != null and _modal_scroll != null:
+		var mw: float = clampf(vp.x * 0.84, 520.0, 820.0)
+		var mh: float = clampf(vp.y * 0.80, 360.0, 540.0)
+		_modal_card.custom_minimum_size = Vector2(mw, mh)
+		_modal_scroll.custom_minimum_size = Vector2(mw - 16.0, mh - 70.0)
+
+	if _seed_scroll != null:
+		var max_seed_w: float = clampf(vp.x - 560.0, 220.0, 500.0)
+		_seed_scroll.custom_minimum_size = Vector2(max_seed_w, 56.0)
 
 func _build_paper_atmosphere() -> void:
 	var overlay := ColorRect.new()
@@ -91,40 +151,35 @@ func _style_button(btn: Button, bg: Color, fg: Color, radius: int = 12, font_sz:
 
 func _make_pill() -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _make_box_style(COLOR_PAPER, COLOR_BORDER, 22, 14, 7))
+	p.add_theme_stylebox_override("panel", _make_box_style(COLOR_PAPER, COLOR_BORDER, 22, 13, 7))
 	return p
 
 func _build_hud() -> void:
-	var root := MarginContainer.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_theme_constant_override("margin_left", 16)
-	root.add_theme_constant_override("margin_right", 16)
-	root.add_theme_constant_override("margin_top", 12)
-	root.add_theme_constant_override("margin_bottom", 12)
-	add_child(root)
+	_root_margin = MarginContainer.new()
+	_root_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root_margin)
 
 	var vbox := VBoxContainer.new()
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(vbox)
+	_root_margin.add_child(vbox)
 
 	# --- TOP BAR ---
 	var top_bar := HBoxContainer.new()
 	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_bar.add_theme_constant_override("separation", 10)
+	top_bar.add_theme_constant_override("separation", 8)
 	vbox.add_child(top_bar)
 
-	# Level & XP pill
 	var lv_pill := _make_pill()
 	var lv_row := HBoxContainer.new()
-	lv_row.add_theme_constant_override("separation", 8)
+	lv_row.add_theme_constant_override("separation", 7)
 	lv_pill.add_child(lv_row)
 	_lv_label = Label.new()
 	_lv_label.add_theme_font_size_override("font_size", 17)
 	_lv_label.add_theme_color_override("font_color", COLOR_VERMILION)
 	lv_row.add_child(_lv_label)
 	_xp_bar = ProgressBar.new()
-	_xp_bar.custom_minimum_size = Vector2(96.0, 12.0)
+	_xp_bar.custom_minimum_size = Vector2(88.0, 11.0)
 	_xp_bar.show_percentage = false
 	_xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var xp_bg := StyleBoxFlat.new()
@@ -142,18 +197,16 @@ func _build_hud() -> void:
 	lv_row.add_child(_xp_label)
 	top_bar.add_child(lv_pill)
 
-	# Coins pill
 	var coin_pill := _make_pill()
 	_coins_label = Label.new()
-	_coins_label.add_theme_font_size_override("font_size", 17)
+	_coins_label.add_theme_font_size_override("font_size", 16)
 	_coins_label.add_theme_color_override("font_color", COLOR_INK)
 	coin_pill.add_child(_coins_label)
 	top_bar.add_child(coin_pill)
 
-	# Comfort pill
 	var comf_pill := _make_pill()
 	_comfort_label = Label.new()
-	_comfort_label.add_theme_font_size_override("font_size", 16)
+	_comfort_label.add_theme_font_size_override("font_size", 15)
 	_comfort_label.add_theme_color_override("font_color", COLOR_JADE_DARK)
 	comf_pill.add_child(_comfort_label)
 	top_bar.add_child(comf_pill)
@@ -163,45 +216,64 @@ func _build_hud() -> void:
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_bar.add_child(spacer)
 
-	# Shichen pill
 	var time_pill := _make_pill()
 	_shichen_label = Label.new()
-	_shichen_label.add_theme_font_size_override("font_size", 16)
+	_shichen_label.add_theme_font_size_override("font_size", 15)
 	_shichen_label.add_theme_color_override("font_color", COLOR_INK)
 	time_pill.add_child(_shichen_label)
 	top_bar.add_child(time_pill)
 
-	# Speed, Mute, Settings buttons
+	_goals_btn = Button.new()
+	_goals_btn.text = "杂记"
+	_goals_btn.custom_minimum_size = Vector2(68.0, 42.0)
+	_style_button(_goals_btn, COLOR_PAPER, COLOR_INK, 20, 15)
+	_goals_btn.pressed.connect(func():
+		AudioManager.play("click")
+		_open_modal("goals")
+	)
+	top_bar.add_child(_goals_btn)
+
 	_speed_btn = Button.new()
 	_speed_btn.text = "1x"
-	_speed_btn.custom_minimum_size = Vector2(52.0, 42.0)
-	_style_button(_speed_btn, COLOR_PAPER, COLOR_INK, 20, 16)
+	_speed_btn.custom_minimum_size = Vector2(48.0, 42.0)
+	_style_button(_speed_btn, COLOR_PAPER, COLOR_INK, 20, 15)
 	_speed_btn.pressed.connect(func():
 		AudioManager.play("click")
 		GameManager.time_speed = 2.0 if GameManager.time_speed < 1.5 else 1.0
 		_speed_btn.text = "2x" if GameManager.time_speed > 1.5 else "1x"
-		_style_button(_speed_btn, COLOR_JADE if GameManager.time_speed > 1.5 else COLOR_PAPER, Color.WHITE if GameManager.time_speed > 1.5 else COLOR_INK, 20, 16)
+		_style_button(_speed_btn, COLOR_JADE if GameManager.time_speed > 1.5 else COLOR_PAPER, Color.WHITE if GameManager.time_speed > 1.5 else COLOR_INK, 20, 15)
 		_show_toast("已开启 2 倍时光流速~" if GameManager.time_speed > 1.5 else "恢复悠闲 1 倍流速")
 	)
 	top_bar.add_child(_speed_btn)
 
-	_mute_btn = Button.new()
-	_mute_btn.text = "声"
-	_mute_btn.custom_minimum_size = Vector2(46.0, 42.0)
-	_style_button(_mute_btn, COLOR_PAPER, COLOR_INK, 20, 16)
-	_mute_btn.pressed.connect(func():
-		var m := AudioManager.toggle_mute()
-		_mute_btn.text = "静" if m else "声"
+	_bgm_btn = Button.new()
+	_bgm_btn.text = "乐"
+	_bgm_btn.custom_minimum_size = Vector2(44.0, 42.0)
+	_style_button(_bgm_btn, COLOR_JADE, Color.WHITE, 20, 15)
+	_bgm_btn.pressed.connect(func():
+		var m := AudioManager.toggle_bgm()
+		_bgm_btn.text = "停" if m else "乐"
+		_style_button(_bgm_btn, COLOR_PAPER if m else COLOR_JADE, COLOR_MUTED if m else Color.WHITE, 20, 15)
 	)
-	top_bar.add_child(_mute_btn)
+	top_bar.add_child(_bgm_btn)
+
+	_sfx_btn = Button.new()
+	_sfx_btn.text = "声"
+	_sfx_btn.custom_minimum_size = Vector2(44.0, 42.0)
+	_style_button(_sfx_btn, COLOR_PAPER, COLOR_INK, 20, 15)
+	_sfx_btn.pressed.connect(func():
+		var m := AudioManager.toggle_sfx()
+		_sfx_btn.text = "静" if m else "声"
+	)
+	top_bar.add_child(_sfx_btn)
 
 	var set_btn := Button.new()
 	set_btn.text = "手记"
-	set_btn.custom_minimum_size = Vector2(64.0, 42.0)
-	_style_button(set_btn, COLOR_PAPER, COLOR_INK, 20, 16)
+	set_btn.custom_minimum_size = Vector2(60.0, 42.0)
+	_style_button(set_btn, COLOR_PAPER, COLOR_INK, 20, 15)
 	set_btn.pressed.connect(func():
 		AudioManager.play("click")
-		GameManager.set_decorate_mode(false)
+		_confirm_reset_armed = false
 		_open_modal("settings")
 	)
 	top_bar.add_child(set_btn)
@@ -219,13 +291,12 @@ func _build_hud() -> void:
 	deco_scroll.add_child(_deco_box)
 	vbox.add_child(_deco_bar)
 
-	# Middle empty space pushing bottom dock down
 	var mid_spacer := Control.new()
 	mid_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mid_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(mid_spacer)
 
-	# --- TOAST BANNER (above bottom dock, never blocks top modal header) ---
+	# --- TOAST BANNER ---
 	var toast_center := CenterContainer.new()
 	toast_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(toast_center)
@@ -242,26 +313,30 @@ func _build_hud() -> void:
 	# --- BOTTOM ACTION DOCK ---
 	var bottom_row := HBoxContainer.new()
 	bottom_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom_row.add_theme_constant_override("separation", 12)
+	bottom_row.add_theme_constant_override("separation", 10)
 	vbox.add_child(bottom_row)
 
-	# Left: Harvest All + Seed pills
 	var farm_dock := PanelContainer.new()
-	farm_dock.add_theme_stylebox_override("panel", _make_box_style(COLOR_PAPER, COLOR_BORDER, 22, 10, 8))
+	farm_dock.add_theme_stylebox_override("panel", _make_box_style(COLOR_PAPER, COLOR_BORDER, 22, 10, 7))
 	var farm_hbox := HBoxContainer.new()
 	farm_hbox.add_theme_constant_override("separation", 8)
 	farm_dock.add_child(farm_hbox)
 
 	_harvest_all_btn = Button.new()
 	_harvest_all_btn.text = "一键收割"
-	_harvest_all_btn.custom_minimum_size = Vector2(118.0, 52.0)
+	_harvest_all_btn.custom_minimum_size = Vector2(114.0, 52.0)
 	_style_button(_harvest_all_btn, COLOR_GOLD, Color("#4D2D0E"), 14, 16)
 	_harvest_all_btn.pressed.connect(func(): GameManager.harvest_all())
 	farm_hbox.add_child(_harvest_all_btn)
 
+	_seed_scroll = ScrollContainer.new()
+	_seed_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_seed_scroll.custom_minimum_size = Vector2(420.0, 56.0)
+	farm_hbox.add_child(_seed_scroll)
+
 	_seed_box = HBoxContainer.new()
 	_seed_box.add_theme_constant_override("separation", 6)
-	farm_hbox.add_child(_seed_box)
+	_seed_scroll.add_child(_seed_box)
 	bottom_row.add_child(farm_dock)
 
 	var bspacer := Control.new()
@@ -269,11 +344,10 @@ func _build_hud() -> void:
 	bspacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_row.add_child(bspacer)
 
-	# Right: 5 Main Function Buttons
 	var nav_dock := PanelContainer.new()
-	nav_dock.add_theme_stylebox_override("panel", _make_box_style(COLOR_PAPER, COLOR_BORDER, 22, 10, 8))
+	nav_dock.add_theme_stylebox_override("panel", _make_box_style(COLOR_PAPER, COLOR_BORDER, 22, 10, 7))
 	var nav_hbox := HBoxContainer.new()
-	nav_hbox.add_theme_constant_override("separation", 8)
+	nav_hbox.add_theme_constant_override("separation", 7)
 	nav_dock.add_child(nav_hbox)
 
 	_nav_ws_btn = _make_nav_button("工坊", func(): _open_modal("workshop"))
@@ -295,7 +369,7 @@ func _build_hud() -> void:
 func _make_nav_button(label_txt: String, cb: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = label_txt
-	btn.custom_minimum_size = Vector2(74.0, 52.0)
+	btn.custom_minimum_size = Vector2(72.0, 52.0)
 	_style_button(btn, Color("#F3E8D0"), COLOR_INK, 14, 16)
 	btn.pressed.connect(func():
 		AudioManager.play("click")
@@ -309,7 +383,7 @@ func _build_modal() -> void:
 	_modal_backdrop.color = Color(0.12, 0.09, 0.06, 0.48)
 	_modal_backdrop.visible = false
 	_modal_backdrop.gui_input.connect(func(ev: InputEvent):
-		if ev is InputEventMouseButton and ev.pressed:
+		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
 			_close_modal()
 	)
 	add_child(_modal_backdrop)
@@ -319,16 +393,15 @@ func _build_modal() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_modal_backdrop.add_child(center)
 
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(760.0, 480.0)
-	card.add_theme_stylebox_override("panel", _make_box_style(COLOR_PAPER_SOLID, Color("#8F6B46"), 22, 0, 0))
-	center.add_child(card)
+	_modal_card = PanelContainer.new()
+	_modal_card.custom_minimum_size = Vector2(760.0, 480.0)
+	_modal_card.add_theme_stylebox_override("panel", _make_box_style(COLOR_PAPER_SOLID, Color("#8F6B46"), 22, 0, 0))
+	center.add_child(_modal_card)
 
 	var mvbox := VBoxContainer.new()
 	mvbox.add_theme_constant_override("separation", 0)
-	card.add_child(mvbox)
+	_modal_card.add_child(mvbox)
 
-	# Modal Header
 	var header := PanelContainer.new()
 	header.add_theme_stylebox_override("panel", _make_box_style(COLOR_PAPER_HEAD, COLOR_BORDER, 20, 18, 12))
 	var hrow := HBoxContainer.new()
@@ -346,11 +419,10 @@ func _build_modal() -> void:
 	hrow.add_child(close_btn)
 	mvbox.add_child(header)
 
-	# Scrollable Content
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(740.0, 410.0)
-	mvbox.add_child(scroll)
+	_modal_scroll = ScrollContainer.new()
+	_modal_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_modal_scroll.custom_minimum_size = Vector2(740.0, 410.0)
+	mvbox.add_child(_modal_scroll)
 
 	var pad := MarginContainer.new()
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -358,7 +430,7 @@ func _build_modal() -> void:
 	pad.add_theme_constant_override("margin_right", 18)
 	pad.add_theme_constant_override("margin_top", 14)
 	pad.add_theme_constant_override("margin_bottom", 18)
-	scroll.add_child(pad)
+	_modal_scroll.add_child(pad)
 
 	_modal_content = VBoxContainer.new()
 	_modal_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -370,6 +442,8 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			_toast_panel.visible = false
+	if _back_exit_timer > 0.0:
+		_back_exit_timer = maxf(0.0, _back_exit_timer - delta)
 	_ui_refresh_timer += delta
 	if _ui_refresh_timer >= 0.6:
 		_ui_refresh_timer = 0.0
@@ -401,6 +475,7 @@ func _open_modal(panel_name: String) -> void:
 
 func _close_modal() -> void:
 	_current_modal = ""
+	_confirm_reset_armed = false
 	_modal_backdrop.visible = false
 
 func _refresh_all() -> void:
@@ -431,6 +506,10 @@ func _refresh_hud_numbers() -> void:
 	_comfort_label.text = "舒适 %d (+%d%%)" % [comf, bonus_pct]
 	_shichen_label.text = "第%d日 · %s" % [st.day_count, st.get_shichen_label()]
 
+	var claimable_goals: int = st.get_claimable_goal_count()
+	_goals_btn.text = "杂记(%d)" % claimable_goals if claimable_goals > 0 else "杂记"
+	_style_button(_goals_btn, COLOR_GOLD if claimable_goals > 0 else COLOR_PAPER, Color("#4D2D0E") if claimable_goals > 0 else COLOR_INK, 20, 15)
+
 	var ready_plots: int = 0
 	for p in st.plots:
 		if bool(p["unlocked"]) and String(p["crop_id"]) != "" and float(p["progress"]) >= 1.0:
@@ -459,7 +538,7 @@ func _rebuild_seed_bar() -> void:
 		var crop: Dictionary = GameData.CROPS[cid]
 		var locked: bool = st.level < int(crop["unlock_level"])
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(76.0, 52.0)
+		btn.custom_minimum_size = Vector2(74.0, 50.0)
 		btn.text = "%s\n%s" % [crop["name"], "Lv.%d" % int(crop["unlock_level"]) if locked else "%d文" % int(crop["seed_cost"])]
 		var sel := GameManager.selected_seed == cid
 		_style_button(btn, Color("#D8EFE4") if sel else Color("#F3E8D0"), COLOR_JADE_DARK if sel else COLOR_INK, 12, 13)
@@ -482,7 +561,7 @@ func _rebuild_deco_bar() -> void:
 
 	var done_btn := Button.new()
 	done_btn.text = "完成装扮"
-	done_btn.custom_minimum_size = Vector2(96.0, 44.0)
+	done_btn.custom_minimum_size = Vector2(94.0, 44.0)
 	_style_button(done_btn, COLOR_JADE, Color.WHITE, 12, 15)
 	done_btn.pressed.connect(func():
 		AudioManager.play("click")
@@ -490,14 +569,29 @@ func _rebuild_deco_bar() -> void:
 	)
 	_deco_box.add_child(done_btn)
 
+	var move_btn := Button.new()
+	move_btn.text = "移动(免费)"
+	move_btn.custom_minimum_size = Vector2(104.0, 44.0)
+	var move_sel := GameManager.selected_deco == "__move__"
+	_style_button(move_btn, COLOR_GOLD if move_sel else Color("#FDF2D4"), Color("#4D2D0E"), 12, 14)
+	move_btn.pressed.connect(func():
+		AudioManager.play("click")
+		GameManager.selected_deco = "__move__"
+		GameManager.moving_deco_from = Vector2i(-1, -1)
+		_rebuild_deco_bar()
+		_show_toast("点选已摆放的摆件，再点庭院空位即可免费移动~")
+	)
+	_deco_box.add_child(move_btn)
+
 	var rem_btn := Button.new()
 	rem_btn.text = "收回(返60%)"
-	rem_btn.custom_minimum_size = Vector2(110.0, 44.0)
+	rem_btn.custom_minimum_size = Vector2(108.0, 44.0)
 	var rem_sel := GameManager.selected_deco == "__remove__"
 	_style_button(rem_btn, COLOR_VERMILION if rem_sel else Color("#FAE5E1"), Color.WHITE if rem_sel else COLOR_VERMILION, 12, 14)
 	rem_btn.pressed.connect(func():
 		AudioManager.play("click")
 		GameManager.selected_deco = "__remove__"
+		GameManager.moving_deco_from = Vector2i(-1, -1)
 		_rebuild_deco_bar()
 	)
 	_deco_box.add_child(rem_btn)
@@ -507,7 +601,7 @@ func _rebuild_deco_bar() -> void:
 		var locked: bool = st.level < int(def["unlock_level"])
 		var sel: bool = GameManager.selected_deco == did
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(142.0, 44.0)
+		btn.custom_minimum_size = Vector2(138.0, 44.0)
 		btn.text = "%s (%s)" % [def["name"], "Lv.%d" % int(def["unlock_level"]) if locked else "%d文 +%d" % [int(def["cost"]), int(def["comfort"])]]
 		_style_button(btn, COLOR_JADE if sel else COLOR_PAPER_SOLID, Color.WHITE if sel else COLOR_INK, 12, 14)
 		btn.modulate.a = 0.55 if locked else 1.0
@@ -517,6 +611,7 @@ func _rebuild_deco_bar() -> void:
 				return
 			AudioManager.play("click")
 			GameManager.selected_deco = did
+			GameManager.moving_deco_from = Vector2i(-1, -1)
 			_rebuild_deco_bar()
 		)
 		_deco_box.add_child(btn)
@@ -554,7 +649,46 @@ func _render_modal_body() -> void:
 		c.queue_free()
 	var st := GameManager.state
 
-	if _current_modal == "workshop":
+	if _current_modal == "goals":
+		_modal_title.text = "山中杂记 · 每日小愿"
+		_add_hint("闲来无事按心愿慢悠悠经营萝萝山，达成后即可领取铜钱与桃源经验并刷新新目标。")
+		for g in st.goals:
+			var prog: int = int(g["progress"])
+			var target: int = int(g["target"])
+			var done: bool = prog >= target
+			var card := _make_item_card(done)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 12)
+			card.add_child(row)
+			var left := VBoxContainer.new()
+			left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(left)
+			var t := Label.new()
+			t.text = "%s   （%d / %d）" % [g["title"], prog, target]
+			t.add_theme_font_size_override("font_size", 18)
+			t.add_theme_color_override("font_color", COLOR_INK)
+			left.add_child(t)
+			var bar := ProgressBar.new()
+			bar.custom_minimum_size = Vector2(0.0, 10.0)
+			bar.show_percentage = false
+			bar.value = clampf(float(prog) / maxf(1.0, float(target)) * 100.0, 0.0, 100.0)
+			left.add_child(bar)
+			var rew := Label.new()
+			rew.text = "奖励：铜钱 %d 文 · 经验 %d" % [int(g["reward_coins"]), int(g["reward_xp"])]
+			rew.add_theme_font_size_override("font_size", 14)
+			rew.add_theme_color_override("font_color", COLOR_MUTED)
+			left.add_child(rew)
+			var gid: String = g["id"]
+			var btn := Button.new()
+			btn.text = "领取赏银" if done else "进行中"
+			btn.custom_minimum_size = Vector2(114.0, 46.0)
+			btn.disabled = not done
+			_style_button(btn, COLOR_GOLD if done else COLOR_PAPER_HEAD, Color("#4D2D0E") if done else COLOR_MUTED, 12, 15)
+			btn.pressed.connect(func(): GameManager.do_claim_goal(gid))
+			row.add_child(btn)
+			_modal_content.add_child(card)
+
+	elif _current_modal == "workshop":
 		_modal_title.text = "山间工坊"
 		_add_hint("将收获的农作物送入工坊细作，每个工坊可排 3 份工单，离线时也会继续加工。")
 		for wid in GameData.WORKSHOP_ORDER:
@@ -616,7 +750,7 @@ func _render_modal_body() -> void:
 
 	elif _current_modal == "kitchen":
 		_modal_title.text = "农家灶台"
-		_add_hint("柴火生烟，现炒现出锅！热菜可用来交付蒲公英订单或招待山门来访食客。")
+		_add_hint("柴火生烟，现炒现出锅！热菜可用来交付蒲公英订单或招待山门来访食客（掌勺萝在场时有 18% 概率多出 1 份）。")
 		var guest_dish: String = String(st.guest.get("dish_id", ""))
 		for rid in GameData.RECIPE_ORDER:
 			var r: Dictionary = GameData.RECIPES[rid]
@@ -656,12 +790,12 @@ func _render_modal_body() -> void:
 		var bpct: int = roundi(st.get_comfort_bonus_rate() * 100.0)
 		_add_hint("当前庭院舒适度带来 +%d%% 订单铜钱加成，装扮庭院可进一步提升收益。" % bpct)
 
-		# Visiting guest card
 		if not st.guest.is_empty():
 			var g := st.guest
 			var dish: Dictionary = GameData.RECIPES[g["dish_id"]]
 			var greq := {g["dish_id"]: int(g["qty"])}
-			var payout: int = roundi(float(g["reward_coins"]) * (1.0 + st.get_comfort_bonus_rate()))
+			var bonus_g: float = st.get_comfort_bonus_rate() + (0.10 if st.has_radish("chanzui") else 0.0)
+			var payout: int = roundi(float(g["reward_coins"]) * (1.0 + bonus_g))
 			var gcard := _make_item_card(true)
 			var grow := HBoxContainer.new()
 			grow.add_theme_constant_override("separation", 12)
@@ -693,6 +827,7 @@ func _render_modal_body() -> void:
 		for ord in st.orders:
 			var can_do := st.has_items(ord["reqs"])
 			var payout: int = roundi(float(ord["reward_coins"]) * (1.0 + st.get_comfort_bonus_rate()))
+			var xp_show: int = roundi(float(ord["reward_xp"]) * (1.20 if st.has_radish("banyun") else 1.0))
 			var card := _make_item_card(can_do)
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)
@@ -701,7 +836,7 @@ func _render_modal_body() -> void:
 			left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(left)
 			var t := Label.new()
-			t.text = "%s（%s） · 赏金 %d文 · %d经验" % [ord["villager_name"], ord["villager_role"], payout, int(ord["reward_xp"])]
+			t.text = "%s（%s） · 赏金 %d文 · %d经验" % [ord["villager_name"], ord["villager_role"], payout, xp_show]
 			t.add_theme_font_size_override("font_size", 17)
 			t.add_theme_color_override("font_color", COLOR_INK)
 			left.add_child(t)
@@ -780,7 +915,7 @@ func _render_modal_body() -> void:
 						row.add_child(ba)
 					_modal_content.add_child(card)
 		else:
-			_add_hint("在画卷中点按小萝卜人可以逗趣互动、涨好感并掉落铜钱；升级或提升舒适度可迎回更多萝卜伙伴。")
+			_add_hint("每位小萝卜人安居萝萝山后都会自动提供专属被动加成！点按它们可以逗趣互动、涨好感并掉落铜钱。")
 			for r in GameData.RADISHES:
 				var rid: String = r["id"]
 				var unlocked := st.radish_state.has(rid)
@@ -791,9 +926,9 @@ func _render_modal_body() -> void:
 				left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				row.add_child(left)
 				var t := Label.new()
-				t.text = "%s · %s" % [r["name"], r["title"]] if unlocked else "未解锁 · %s" % r["name"]
-				t.add_theme_font_size_override("font_size", 17)
-				t.add_theme_color_override("font_color", COLOR_INK)
+				t.text = "%s · %s   [被动：%s]" % [r["name"], r["title"], r["perk"]]
+				t.add_theme_font_size_override("font_size", 16)
+				t.add_theme_color_override("font_color", COLOR_INK if unlocked else COLOR_MUTED)
 				left.add_child(t)
 				var s := Label.new()
 				s.add_theme_font_size_override("font_size", 14)
@@ -815,13 +950,14 @@ func _render_modal_body() -> void:
 
 	elif _current_modal == "settings":
 		_modal_title.text = "桃源手记与本地存档"
-		_add_hint("• 梯田耕种：底部选好种子，单指点击或按住滑过空田即可连片播种；点生长中作物浇水加速；成熟后点按或一键收割。\n• 视角操控：单指在空地拖动平移山景，双指捏合缩放画面。\n• 本地存档：纯离线运行，切后台或退出自动保存，重新打开结算离线生长进度。")
+		_add_hint("• 梯田耕种：底部选好种子，单指点击或按住滑过梯田即可连片播种、浇水加速或收割。\n• 视角操控：单指在空地拖动平移山景，双指捏合流畅缩放。\n• 庭院装扮：支持免费「移动」已摆放摆件，无需拆除重买。\n• 安全离线存档：采用双备份原子写入，切后台或退出自动保存。")
 		var stat_card := _make_item_card()
 		var slbl := Label.new()
 		slbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		slbl.text = "山中岁时记：收获 %d 份作物 · 烹制 %d 道菜肴 · 完成 %d 份订单 · 招待 %d 位食客 · 逗乐萝卜 %d 次" % [
-			int(st.stats["harvested"]), int(st.stats["cooked"]),
-			int(st.stats["orders_completed"]), int(st.stats["guests_served"]), int(st.stats["radish_pets"])
+		slbl.text = "山中岁时记：收获 %d 份作物 · 烹制 %d 道菜肴 · 完成 %d 份订单 · 招待 %d 位食客 · 达成 %d 项杂记 · 逗乐萝卜 %d 次" % [
+			int(st.stats.get("harvested", 0)), int(st.stats.get("cooked", 0)),
+			int(st.stats.get("orders_completed", 0)), int(st.stats.get("guests_served", 0)),
+			int(st.stats.get("goals_claimed", 0)), int(st.stats.get("radish_pets", 0))
 		]
 		slbl.add_theme_font_size_override("font_size", 16)
 		slbl.add_theme_color_override("font_color", COLOR_INK)
@@ -829,19 +965,56 @@ func _render_modal_body() -> void:
 		_modal_content.add_child(stat_card)
 
 		var act := HBoxContainer.new()
-		act.add_theme_constant_override("separation", 12)
+		act.add_theme_constant_override("separation", 10)
+
+		var hap_btn := Button.new()
+		hap_btn.text = "触觉震动：开" if AudioManager.haptics_enabled else "触觉震动：关"
+		hap_btn.custom_minimum_size = Vector2(146.0, 46.0)
+		_style_button(hap_btn, COLOR_PAPER_HEAD, COLOR_INK, 12, 15)
+		hap_btn.pressed.connect(func():
+			AudioManager.haptics_enabled = not AudioManager.haptics_enabled
+			AudioManager.play("click")
+			_render_modal_body()
+		)
+		act.add_child(hap_btn)
+
 		var save_btn := Button.new()
 		save_btn.text = "立即保存存档"
-		save_btn.custom_minimum_size = Vector2(150.0, 46.0)
-		_style_button(save_btn, COLOR_JADE, Color.WHITE, 12, 16)
-		save_btn.pressed.connect(func(): GameManager.save_game(); AudioManager.play("click"); _show_toast("桃源进度已妥善保存！"))
+		save_btn.custom_minimum_size = Vector2(142.0, 46.0)
+		_style_button(save_btn, COLOR_JADE, Color.WHITE, 12, 15)
+		save_btn.pressed.connect(func(): GameManager.save_game(); AudioManager.play("click"); _show_toast("桃源进度已安全双备份保存！"))
 		act.add_child(save_btn)
-		var reset_btn := Button.new()
-		reset_btn.text = "重开新存档"
-		reset_btn.custom_minimum_size = Vector2(140.0, 46.0)
-		_style_button(reset_btn, COLOR_VERMILION, Color.WHITE, 12, 16)
-		reset_btn.pressed.connect(func(): GameManager.reset_game(); _close_modal())
-		act.add_child(reset_btn)
+
+		if not _confirm_reset_armed:
+			var reset_btn := Button.new()
+			reset_btn.text = "重开新存档"
+			reset_btn.custom_minimum_size = Vector2(130.0, 46.0)
+			_style_button(reset_btn, Color("#FAE5E1"), COLOR_VERMILION, 12, 15)
+			reset_btn.pressed.connect(func():
+				AudioManager.play("click")
+				_confirm_reset_armed = true
+				_render_modal_body()
+			)
+			act.add_child(reset_btn)
+		else:
+			var ok_reset := Button.new()
+			ok_reset.text = "确认清空并重开"
+			ok_reset.custom_minimum_size = Vector2(150.0, 46.0)
+			_style_button(ok_reset, COLOR_VERMILION, Color.WHITE, 12, 15)
+			ok_reset.pressed.connect(func():
+				GameManager.reset_game()
+				_close_modal()
+			)
+			act.add_child(ok_reset)
+			var cancel_reset := Button.new()
+			cancel_reset.text = "取消"
+			cancel_reset.custom_minimum_size = Vector2(74.0, 46.0)
+			_style_button(cancel_reset, COLOR_PAPER_SOLID, COLOR_INK, 12, 15)
+			cancel_reset.pressed.connect(func():
+				_confirm_reset_armed = false
+				_render_modal_body()
+			)
+			act.add_child(cancel_reset)
 		_modal_content.add_child(act)
 
 	elif _current_modal == "levelup" and not _last_level_up.is_empty():

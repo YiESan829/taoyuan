@@ -5,6 +5,7 @@ var version: int = GameData.SAVE_VERSION
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var order_seq: int = 0
 var dec_seq: int = 2
+var goal_seq: int = 0
 var coins: int = 55
 var xp: int = 0
 var level: int = 1
@@ -15,16 +16,20 @@ var last_saved_unix: float = 0.0
 
 var stats: Dictionary = {
 	"harvested": 0,
+	"watered": 0,
+	"crafted": 0,
 	"cooked": 0,
 	"orders_completed": 0,
 	"guests_served": 0,
-	"radish_pets": 0
+	"radish_pets": 0,
+	"goals_claimed": 0
 }
 var inventory: Dictionary = {}
 var plots: Array[Dictionary] = []
 var workshops: Dictionary = {}
 var decorations: Array[Dictionary] = []
 var orders: Array[Dictionary] = []
+var goals: Array[Dictionary] = []
 var guest: Dictionary = {}
 var guest_cooldown: float = 12.0
 var radish_state: Dictionary = {}
@@ -77,8 +82,15 @@ static func create_initial(seed_val: int = 884217) -> GameState:
 	s.sync_radish_unlocks()
 	for _i in range(3):
 		s.orders.append(s._create_order())
+	s._ensure_goals()
 	s.guest = s._create_guest()
 	return s
+
+func has_radish(radish_id: String) -> bool:
+	return radish_state.has(radish_id)
+
+func get_crop_speed_multiplier() -> float:
+	return 1.10 if has_radish("gengtian") else 1.0
 
 func add_item(item_id: String, count: int) -> void:
 	if count <= 0:
@@ -108,6 +120,8 @@ func compute_comfort() -> int:
 		var def: Dictionary = GameData.DECORATIONS.get(d["type"], {})
 		if not def.is_empty():
 			total += int(def["comfort"])
+	if has_radish("guanhua"):
+		total = roundi(float(total) * 1.15)
 	return total
 
 func get_comfort_bonus_rate() -> float:
@@ -115,10 +129,15 @@ func get_comfort_bonus_rate() -> float:
 	return minf(0.60, float(int(comfort / 20)) * 0.05)
 
 func get_unlocked_radishes() -> Array[Dictionary]:
-	var comfort: int = compute_comfort()
+	# Base comfort (without guanhua self-loop) for unlocking check
+	var raw_comfort: int = 0
+	for d in decorations:
+		var def: Dictionary = GameData.DECORATIONS.get(d["type"], {})
+		if not def.is_empty():
+			raw_comfort += int(def["comfort"])
 	var list: Array[Dictionary] = []
 	for r in GameData.RADISHES:
-		if level >= int(r["unlock_level"]) or (int(r["unlock_comfort"]) > 0 and comfort >= int(r["unlock_comfort"])):
+		if level >= int(r["unlock_level"]) or (int(r["unlock_comfort"]) > 0 and raw_comfort >= int(r["unlock_comfort"])):
 			list.append(r)
 	return list
 
@@ -155,6 +174,71 @@ func add_xp(amount: int) -> Array[Dictionary]:
 
 func _pick_one(arr: Array) -> Variant:
 	return arr[rng.randi() % arr.size()]
+
+func _create_goal(exclude_metrics: Array[String]) -> Dictionary:
+	goal_seq += 1
+	var candidates: Array[Dictionary] = []
+	for tpl in GameData.GOAL_TEMPLATES:
+		if not exclude_metrics.has(String(tpl["metric"])):
+			candidates.append(tpl)
+	if candidates.is_empty():
+		candidates = GameData.GOAL_TEMPLATES.duplicate()
+	var picked: Dictionary = _pick_one(candidates)
+	var tier: int = maxi(0, level - 1)
+	var target: int = int(picked["base_target"]) + tier * int(picked["step"])
+	return {
+		"id": "goal_%d" % goal_seq,
+		"metric": picked["metric"],
+		"title": String(picked["title"]) % target,
+		"target": target,
+		"progress": 0,
+		"reward_coins": int(picked["coins"]) + tier * 12,
+		"reward_xp": int(picked["xp"]) + tier * 6
+	}
+
+func _ensure_goals() -> void:
+	while goals.size() < 3:
+		var used: Array[String] = []
+		for g in goals:
+			used.append(String(g["metric"]))
+		goals.append(_create_goal(used))
+
+func _advance_goals(metric: String, delta: int) -> void:
+	if delta <= 0:
+		return
+	for g in goals:
+		if String(g["metric"]) == metric:
+			g["progress"] = mini(int(g["target"]), int(g["progress"]) + delta)
+
+func get_claimable_goal_count() -> int:
+	var count: int = 0
+	for g in goals:
+		if int(g["progress"]) >= int(g["target"]):
+			count += 1
+	return count
+
+func claim_goal(goal_id: String) -> Dictionary:
+	var idx: int = -1
+	for i in range(goals.size()):
+		if goals[i]["id"] == goal_id:
+			idx = i
+			break
+	if idx < 0:
+		return {"ok": false, "reason": "invalid_goal"}
+	var g: Dictionary = goals[idx]
+	if int(g["progress"]) < int(g["target"]):
+		return {"ok": false, "reason": "not_completed"}
+	var reward_c: int = int(g["reward_coins"])
+	var reward_x: int = int(g["reward_xp"])
+	coins += reward_c
+	stats["goals_claimed"] = int(stats.get("goals_claimed", 0)) + 1
+	var lups: Array[Dictionary] = add_xp(reward_x)
+	var used: Array[String] = []
+	for i in range(goals.size()):
+		if i != idx:
+			used.append(String(goals[i]["metric"]))
+	goals[idx] = _create_goal(used)
+	return {"ok": true, "coins": reward_c, "xp": reward_x, "level_ups": lups}
 
 func _create_order() -> Dictionary:
 	order_seq += 1
@@ -264,8 +348,11 @@ func water_plot(plot_index: int) -> Dictionary:
 	if bool(p["watered"]):
 		return {"ok": false, "reason": "already_watered"}
 	p["watered"] = true
-	p["progress"] = minf(1.0, float(p["progress"]) + 0.12)
-	return {"ok": true}
+	var splash: float = 0.18 if has_radish("dadun") else 0.12
+	p["progress"] = minf(1.0, float(p["progress"]) + splash)
+	stats["watered"] = int(stats.get("watered", 0)) + 1
+	_advance_goals("water", 1)
+	return {"ok": true, "splash": splash}
 
 func harvest_plot(plot_index: int) -> Dictionary:
 	if plot_index < 0 or plot_index >= plots.size():
@@ -279,7 +366,8 @@ func harvest_plot(plot_index: int) -> Dictionary:
 	var crop: Dictionary = GameData.CROPS[cid]
 	var ycount: int = int(crop["yield_count"])
 	add_item(cid, ycount)
-	stats["harvested"] = int(stats["harvested"]) + ycount
+	stats["harvested"] = int(stats.get("harvested", 0)) + ycount
+	_advance_goals("harvest", ycount)
 	var lups: Array[Dictionary] = add_xp(int(crop["xp"]))
 	p["crop_id"] = ""
 	p["progress"] = 0.0
@@ -362,6 +450,8 @@ func collect_workshop_job(workshop_id: String) -> Dictionary:
 	ws["ready_count"] = 0
 	var total: int = cnt * int(def["yield_count"])
 	add_item(def["product_id"], total)
+	stats["crafted"] = int(stats.get("crafted", 0)) + total
+	_advance_goals("craft", total)
 	var xp_gain: int = cnt * int(def["xp"])
 	var lups: Array[Dictionary] = add_xp(xp_gain)
 	return {
@@ -378,10 +468,16 @@ func cook_dish(recipe_id: String) -> Dictionary:
 	if not has_items(r["inputs"]):
 		return {"ok": false, "reason": "insufficient_ingredients"}
 	consume_items(r["inputs"])
-	add_item(recipe_id, 1)
-	stats["cooked"] = int(stats["cooked"]) + 1
+	var bonus_dish: bool = has_radish("zuofan") and rng.randf() < 0.18
+	var qty: int = 2 if bonus_dish else 1
+	add_item(recipe_id, qty)
+	stats["cooked"] = int(stats.get("cooked", 0)) + qty
+	_advance_goals("cook", qty)
 	var lups: Array[Dictionary] = add_xp(int(r["xp"]))
-	return {"ok": true, "recipe_id": recipe_id, "recipe_name": r["name"], "xp": int(r["xp"]), "level_ups": lups}
+	return {
+		"ok": true, "recipe_id": recipe_id, "recipe_name": r["name"],
+		"qty": qty, "bonus_dish": bonus_dish, "xp": int(r["xp"]), "level_ups": lups
+	}
 
 func sell_item(item_id: String, qty: int) -> Dictionary:
 	var count: int = maxi(1, qty)
@@ -407,11 +503,14 @@ func fulfill_order(order_id: String) -> Dictionary:
 	consume_items(ord["reqs"])
 	var bonus: float = get_comfort_bonus_rate()
 	var payout: int = roundi(float(ord["reward_coins"]) * (1.0 + bonus))
+	var xp_mult: float = 1.20 if has_radish("banyun") else 1.0
+	var xp_earned: int = roundi(float(ord["reward_xp"]) * xp_mult)
 	coins += payout
-	stats["orders_completed"] = int(stats["orders_completed"]) + 1
-	var lups: Array[Dictionary] = add_xp(int(ord["reward_xp"]))
+	stats["orders_completed"] = int(stats.get("orders_completed", 0)) + 1
+	_advance_goals("order", 1)
+	var lups: Array[Dictionary] = add_xp(xp_earned)
 	orders[idx] = _create_order()
-	return {"ok": true, "coins": payout, "bonus_rate": bonus, "xp": int(ord["reward_xp"]), "level_ups": lups}
+	return {"ok": true, "coins": payout, "bonus_rate": bonus, "xp": xp_earned, "level_ups": lups}
 
 func refresh_order(order_id: String) -> Dictionary:
 	for i in range(orders.size()):
@@ -427,16 +526,23 @@ func serve_guest() -> Dictionary:
 	if not has_items(reqs):
 		return {"ok": false, "reason": "insufficient_items"}
 	consume_items(reqs)
-	var bonus: float = get_comfort_bonus_rate()
+	var bonus: float = get_comfort_bonus_rate() + (0.10 if has_radish("chanzui") else 0.0)
 	var payout: int = roundi(float(guest["reward_coins"]) * (1.0 + bonus))
 	coins += payout
-	stats["guests_served"] = int(stats["guests_served"]) + 1
+	stats["guests_served"] = int(stats.get("guests_served", 0)) + 1
+	_advance_goals("guest", 1)
 	var vname: String = guest["villager_name"]
 	var rxp: int = int(guest["reward_xp"])
 	var lups: Array[Dictionary] = add_xp(rxp)
 	guest = {}
 	guest_cooldown = 25.0
 	return {"ok": true, "villager_name": vname, "coins": payout, "xp": rxp, "level_ups": lups}
+
+func find_decoration_at(col: int, row: int) -> int:
+	for i in range(decorations.size()):
+		if int(decorations[i]["col"]) == col and int(decorations[i]["row"]) == row:
+			return i
+	return -1
 
 func place_decoration(deco_type: String, col: int, row: int) -> Dictionary:
 	if not GameData.DECORATIONS.has(deco_type):
@@ -446,9 +552,8 @@ func place_decoration(deco_type: String, col: int, row: int) -> Dictionary:
 	var def: Dictionary = GameData.DECORATIONS[deco_type]
 	if level < int(def["unlock_level"]):
 		return {"ok": false, "reason": "level_locked"}
-	for d in decorations:
-		if int(d["col"]) == col and int(d["row"]) == row:
-			return {"ok": false, "reason": "tile_occupied"}
+	if find_decoration_at(col, row) >= 0:
+		return {"ok": false, "reason": "tile_occupied"}
 	if coins < int(def["cost"]):
 		return {"ok": false, "reason": "insufficient_coins"}
 	coins -= int(def["cost"])
@@ -462,14 +567,28 @@ func place_decoration(deco_type: String, col: int, row: int) -> Dictionary:
 		"new_radishes": new_rads, "level_ups": lups
 	}
 
+func move_decoration(from_col: int, from_row: int, to_col: int, to_row: int) -> Dictionary:
+	if to_col < 0 or to_col >= GameData.COURTYARD_COLS or to_row < 0 or to_row >= GameData.COURTYARD_ROWS:
+		return {"ok": false, "reason": "out_of_bounds"}
+	var src_idx: int = find_decoration_at(from_col, from_row)
+	if src_idx < 0:
+		return {"ok": false, "reason": "empty_source"}
+	if from_col == to_col and from_row == to_row:
+		return {"ok": true, "moved": false}
+	if find_decoration_at(to_col, to_row) >= 0:
+		return {"ok": false, "reason": "tile_occupied"}
+	decorations[src_idx]["col"] = to_col
+	decorations[src_idx]["row"] = to_row
+	return {"ok": true, "moved": true, "decoration": decorations[src_idx]}
+
 func remove_decoration(col: int, row: int) -> Dictionary:
-	for i in range(decorations.size()):
-		if int(decorations[i]["col"]) == col and int(decorations[i]["row"]) == row:
-			var removed: Dictionary = decorations.pop_at(i)
-			var def: Dictionary = GameData.DECORATIONS.get(removed["type"], {})
-			var refund: int = int(floor(float(def.get("cost", 0)) * 0.6))
-			coins += refund
-			return {"ok": true, "removed": removed, "refund": refund, "comfort": compute_comfort()}
+	var idx: int = find_decoration_at(col, row)
+	if idx >= 0:
+		var removed: Dictionary = decorations.pop_at(idx)
+		var def: Dictionary = GameData.DECORATIONS.get(removed["type"], {})
+		var refund: int = int(floor(float(def.get("cost", 0)) * 0.6))
+		coins += refund
+		return {"ok": true, "removed": removed, "refund": refund, "comfort": compute_comfort()}
 	return {"ok": false, "reason": "empty_tile"}
 
 func interact_radish(radish_id: String) -> Dictionary:
@@ -484,7 +603,8 @@ func interact_radish(radish_id: String) -> Dictionary:
 	if elapsed_sec - float(rs.get("last_pet_at", -99.0)) >= 15.0:
 		rs["last_pet_at"] = elapsed_sec
 		rs["affection"] = int(rs.get("affection", 1)) + 1
-		stats["radish_pets"] = int(stats["radish_pets"]) + 1
+		stats["radish_pets"] = int(stats.get("radish_pets", 0)) + 1
+		_advance_goals("pet", 1)
 		bonus_coins = 3 + mini(8, level)
 		bonus_xp = 3
 		coins += bonus_coins
@@ -508,11 +628,12 @@ func tick(dt_sec: float) -> Dictionary:
 		day_count += 1
 
 	var crops_matured: int = 0
+	var radish_crop_mult: float = get_crop_speed_multiplier()
 	for p in plots:
 		var cid: String = String(p["crop_id"])
 		if bool(p["unlocked"]) and cid != "" and float(p["progress"]) < 1.0:
 			var crop: Dictionary = GameData.CROPS[cid]
-			var mult: float = GameData.WATER_SPEED_MULTIPLIER if bool(p["watered"]) else 1.0
+			var mult: float = (GameData.WATER_SPEED_MULTIPLIER if bool(p["watered"]) else 1.0) * radish_crop_mult
 			p["progress"] = minf(1.0, float(p["progress"]) + (dt * mult) / float(crop["grow_time"]))
 			if float(p["progress"]) >= 1.0:
 				crops_matured += 1
@@ -566,6 +687,7 @@ func to_json_string() -> String:
 		"version": version,
 		"order_seq": order_seq,
 		"dec_seq": dec_seq,
+		"goal_seq": goal_seq,
 		"coins": coins,
 		"xp": xp,
 		"level": level,
@@ -579,6 +701,7 @@ func to_json_string() -> String:
 		"workshops": workshops,
 		"decorations": decorations,
 		"orders": orders,
+		"goals": goals,
 		"guest": guest,
 		"guest_cooldown": guest_cooldown,
 		"radish_state": radish_state
@@ -596,6 +719,7 @@ static func from_json_string(json_str: String, now_unix: float = -1.0) -> Dictio
 	var s: GameState = create_initial()
 	s.order_seq = int(d.get("order_seq", s.order_seq))
 	s.dec_seq = int(d.get("dec_seq", s.dec_seq))
+	s.goal_seq = int(d.get("goal_seq", s.goal_seq))
 	s.coins = int(d.get("coins", s.coins))
 	s.xp = int(d.get("xp", s.xp))
 	s.level = int(d.get("level", s.level))
@@ -624,6 +748,11 @@ static func from_json_string(json_str: String, now_unix: float = -1.0) -> Dictio
 		s.orders.clear()
 		for ord in d["orders"]:
 			s.orders.append(ord)
+	if typeof(d.get("goals")) == TYPE_ARRAY and d["goals"].size() > 0:
+		s.goals.clear()
+		for g in d["goals"]:
+			s.goals.append(g)
+	s._ensure_goals()
 	if typeof(d.get("guest")) == TYPE_DICTIONARY:
 		s.guest = d["guest"]
 	s.guest_cooldown = float(d.get("guest_cooldown", s.guest_cooldown))

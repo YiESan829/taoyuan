@@ -1,47 +1,47 @@
 # 桃源深处有人家 · 萝萝山单人版
 
-青绿国风田园经营单人离线游戏，主打 **Godot 4.8-stable 安卓原生版**（Vulkan Mobile / OpenGL ES 3），零联网依赖、本地离线存档，并保留单文件网页版用于快速预览。
+青绿国风田园经营单人离线游戏，基于 **Godot 4.8-stable**（Vulkan Mobile / OpenGL ES 3）打造的原生安卓应用，零联网权限、本地双备份离线存档，同时保留单文件网页版用于快速预览。
 
-## 安卓下载与安装（Android）
+## 安卓下载与安装（Android · arm64 Release）
 
-- **一键直链下载 `.apk`（推荐）**：
-  👉 **[下载最新安装包 `taoyuan-android-debug.apk`](https://github.com/YiESan829/taoyuan/releases/latest/download/taoyuan-android-debug.apk)**
-  （查看全部历史版本：[GitHub Releases](https://github.com/YiESan829/taoyuan/releases)）
-- **GitHub Actions 构建产物（含每次提交自动打包）**：
-  👉 **[最新一次通过的安卓构建（Run #51686693263）](https://github.com/YiESan829/taoyuan/actions/runs/51686693263)** · [查看全部构建记录](https://github.com/YiESan829/taoyuan/actions/workflows/android-apk.yml)
+- **一键直链下载 `.apk`（推荐，无需解压）**：
+  👉 **[下载最新安装包 `taoyuan-android.apk`](https://github.com/YiESan829/taoyuan/releases/latest/download/taoyuan-android.apk)**
+  （查看全部发布版本：[GitHub Releases](https://github.com/YiESan829/taoyuan/releases)）
+- **GitHub Actions 构建产物**：
+  👉 **[查看全部自动构建与 APK 产物](https://github.com/YiESan829/taoyuan/actions/workflows/android-apk.yml)**
 
 ### 手机安装步骤
-1. 在安卓手机浏览器点击上方 **下载最新安装包**（如使用 Actions 产物请先解压 `.zip` 取出 `taoyuan-android-debug.apk`）。
-2. 点击下载好的 `taoyuan-android-debug.apk`，按系统提示开启「允许安装未知来源应用」。
-3. 安装完成后即可 **完全离线** 游玩（应用不申请网络权限，进度保存在本地）。
+1. 在安卓手机浏览器点击上方 **下载最新安装包** 获取 `taoyuan-android.apk`。
+2. 点击安装包，按系统提示开启「允许安装未知来源应用」。
+3. 安装后即可 **完全离线** 游玩（不申请网络权限，进度保存在本地且切后台自动双备份保存）。
 
 ---
 
-## Godot 4.8 安卓原生版（`godot/`）
+## Godot 4.8 安卓原生版亮点（`godot/`）
 
-### 核心特性
-- **最新引擎与原生性能**：基于 **Godot 4.8-stable**（`mobile` Vulkan 渲染管线 + OpenGL ES 3 自动回退），横屏自适应现代安卓全面屏。
-- **手绘青绿山水 + 自定义 GLSL 着色器**：
-  - 手绘水彩山景底图、农家灶台、水车石磨坊、山门牌坊、六种国风庭院摆件与四款可爱小萝卜人精灵。
-  - `wind_sway.gdshader`（桃树/竹林/秋千微风摇曳）、`water_ripple.gdshader`（桃溪水波流动）、`paper_atmosphere.gdshader`（暖宣纸纹理与柔光晕影）。
-  - `GPUParticles2D` 桃花瓣飘落、灶台炊烟与夜幕萤火虫，配合 `CanvasModulate` 晨午暮夜光影与石灯夜景发光。
-- **安卓触控体验**：
-  - 单指在梯田上按住滑动即可连片播种、浇水加速或收割；单指在空地拖动平移视角，双指捏合流畅缩放（`0.82x – 1.70x`）。
-  - 内置开源中文字库（`wqy-zenhei.ttc`）与程序化五声音阶古筝/竹磬音效（`AudioManager`），纯离线免网络权限。
-  - 切后台或退出自动保存至 `user://save_v1.json`，重开自动结算离线生长（最长 4 小时）。
+- **最新引擎 & 精简 Release 体积**：Godot **4.8-stable** `arm64-v8a` 压缩 Release 原生构建，搭配开源 **霞鹜文楷轻便版**（`LXGWWenKaiLite-Medium.ttf`）中文字库。
+- **全手绘水彩画卷 + 自定义 GLSL 着色器**：
+  - 手绘青绿山水山景、飘动云絮、夜景星光与农舍暖窗、手绘农田与 6 种成熟作物、3 座功能建筑、6 种国风庭院摆件、6 位各具造型的可爱小萝卜人与山门来访食客立绘。
+  - `wind_sway.gdshader`（微风摇曳）、`water_ripple.gdshader`（桃溪水波）、`paper_atmosphere.gdshader`（暖宣纸质感）+ `GPUParticles2D` 桃花瓣、炊烟与夜幕萤火虫。
+- **安卓原生多点触控与沉浸体验**：
+  - 统一手势路由：梯田单指连片滑动播种/浇水/收割，空地单指惯性平移、双指捏合流畅缩放（`0.80x – 1.75x`），防误触。
+  - 自动适配挖孔屏/刘海屏安全区，支持安卓系统返回键关闭弹窗/二次确认退出、重开存档二次确认与轻柔触觉震动。
+  - 内置程序化 **五声音阶古筝循环背景乐**（`乐`）与独立交互音效（`声`）。
+- **深度治愈玩法**：
+  - **6 位小萝卜人专属被动**：耕田萝（生长+10%）、掌勺萝（18%双份出锅）、馋嘴萝（食客赏金+10%）、打盹萝（浇水+18%进度）、邮差萝（订单经验+20%）、观花萝（舒适度+15%）。
+  - **庭院免费移动**：随时免费挪动已摆放的桃树、凉亭、莲池等摆件。
+  - **山中杂记目标**：循环更新的轻松小愿与铜钱经验奖励。
 
-### 本地测试与导出 APK
+### 本地测试与导出
 
 ```bash
-# 运行 Godot 4.8 无头引擎单元测试（31 项断言）
+# 运行 Godot 4.8 无头引擎单元测试（41 项断言）
 godot --headless --path godot --script res://tests/test_game_state.gd
 
-# 无头导入并导出 Android APK（需安装 Godot 4.8-stable 导出模板与 Android SDK build-tools 36.1.0）
+# 刷新资源并验证主场景无头启动
 godot --headless --path godot --import
-godot --headless --path godot --export-debug "Android" "../build/taoyuan-android-debug.apk"
+godot --headless --path godot --quit-after 5
 ```
-
-每次推送到 `main` 分支都会通过 GitHub Actions（`.github/workflows/android-apk.yml`）自动跑完 Godot 4.8 单元测试、上传构建产物并更新 `latest` Release 直链安装包。
 
 ---
 

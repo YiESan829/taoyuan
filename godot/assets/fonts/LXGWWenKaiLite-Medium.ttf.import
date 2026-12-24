@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://ds1di348koglf"
-path="res://.godot/imported/wqy-zenhei.ttc-a428a1822b18395dd5edffb475d8abef.fontdata"
+uid="uid://cap1h0qqmkcsm"
+path="res://.godot/imported/LXGWWenKaiLite-Medium.ttf-ed6462866f1cf56c6484ae26b03f1587.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/wqy-zenhei.ttc"
-dest_files=["res://.godot/imported/wqy-zenhei.ttc-a428a1822b18395dd5edffb475d8abef.fontdata"]
+source_file="res://assets/fonts/LXGWWenKaiLite-Medium.ttf"
+dest_files=["res://.godot/imported/LXGWWenKaiLite-Medium.ttf-ed6462866f1cf56c6484ae26b03f1587.fontdata"]
 
 [params]
 

@@ -3,7 +3,7 @@ extends Node
 signal state_changed
 signal level_up(info: Dictionary)
 signal toast(message: String)
-signal plot_feedback(plot_index: int, text: String, color: Color)
+signal plot_feedback(plot_index: int, text: String, color: Color, fx_type: String)
 signal tile_feedback(col: int, row: int, text: String, color: Color)
 signal building_feedback(building_id: String, text: String, color: Color)
 signal radish_spoke(radish_id: String, text: String)
@@ -11,12 +11,15 @@ signal open_panel_requested(panel_name: String)
 signal decorate_mode_changed(enabled: bool)
 
 const SAVE_PATH: String = "user://save_v1.json"
+const SAVE_TMP_PATH: String = "user://save_v1.json.tmp"
+const SAVE_BAK_PATH: String = "user://save_v1.json.bak"
 
 var state: GameState
 var selected_seed: String = "wheat"
 var time_speed: float = 1.0
 var decorate_mode: bool = false
-var selected_deco: String = "peach_tree"
+var selected_deco: String = "peach_tree" # or "__move__" or "__remove__"
+var moving_deco_from: Vector2i = Vector2i(-1, -1)
 var offline_welcome_sec: int = 0
 
 var _save_timer: float = 0.0
@@ -49,17 +52,28 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		save_game()
 
+func _try_load_file(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var content := f.get_as_text()
+	f.close()
+	var loaded := GameState.from_json_string(content)
+	if bool(loaded["recovered"]):
+		return loaded
+	return {}
+
 func load_game() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
-		var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-		if f != null:
-			var content := f.get_as_text()
-			f.close()
-			var loaded := GameState.from_json_string(content)
-			state = loaded["state"]
-			offline_welcome_sec = int(loaded["offline_sec"])
-			state_changed.emit()
-			return
+	var loaded := _try_load_file(SAVE_PATH)
+	if loaded.is_empty():
+		loaded = _try_load_file(SAVE_BAK_PATH)
+	if not loaded.is_empty():
+		state = loaded["state"]
+		offline_welcome_sec = int(loaded["offline_sec"])
+		state_changed.emit()
+		return
 	state = GameState.create_initial()
 	offline_welcome_sec = 0
 	state_changed.emit()
@@ -67,15 +81,26 @@ func load_game() -> void:
 func save_game() -> void:
 	if state == null:
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(state.to_json_string())
-		f.close()
+	var json_str: String = state.to_json_string()
+	var f := FileAccess.open(SAVE_TMP_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(json_str)
+	f.flush()
+	f.close()
+
+	var abs_save := ProjectSettings.globalize_path(SAVE_PATH)
+	var abs_tmp := ProjectSettings.globalize_path(SAVE_TMP_PATH)
+	var abs_bak := ProjectSettings.globalize_path(SAVE_BAK_PATH)
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.copy_absolute(abs_save, abs_bak)
+	DirAccess.rename_absolute(abs_tmp, abs_save)
 	_dirty = false
 
 func reset_game() -> void:
 	state = GameState.create_initial()
 	selected_seed = "wheat"
+	moving_deco_from = Vector2i(-1, -1)
 	set_decorate_mode(false)
 	save_game()
 	state_changed.emit()
@@ -83,12 +108,14 @@ func reset_game() -> void:
 
 func set_decorate_mode(enabled: bool) -> void:
 	decorate_mode = enabled
+	moving_deco_from = Vector2i(-1, -1)
 	decorate_mode_changed.emit(decorate_mode)
 
 func _handle_level_ups(lups: Array) -> void:
 	if lups.is_empty():
 		return
 	AudioManager.play("level_up")
+	AudioManager.haptic(45)
 	level_up.emit(lups[lups.size() - 1])
 
 func interact_plot(plot_index: int, is_drag: bool) -> void:
@@ -99,7 +126,8 @@ func interact_plot(plot_index: int, is_drag: bool) -> void:
 		var res := state.unlock_plot(plot_index)
 		if bool(res["ok"]):
 			AudioManager.play("coin")
-			plot_feedback.emit(plot_index, "开垦成功!", Color("#FFE599"))
+			AudioManager.haptic(20)
+			plot_feedback.emit(plot_index, "开垦成功!", Color("#FFE599"), "sparkle")
 			_handle_level_ups(res["level_ups"])
 			_dirty = true
 			state_changed.emit()
@@ -114,7 +142,8 @@ func interact_plot(plot_index: int, is_drag: bool) -> void:
 		var h := state.harvest_plot(plot_index)
 		if bool(h["ok"]):
 			AudioManager.play("harvest")
-			plot_feedback.emit(plot_index, "+%d %s" % [int(h["yield_count"]), h["crop_name"]], Color("#FFE88A"))
+			AudioManager.haptic(18)
+			plot_feedback.emit(plot_index, "+%d %s" % [int(h["yield_count"]), h["crop_name"]], Color("#FFE88A"), "sparkle")
 			_handle_level_ups(h["level_ups"])
 			_dirty = true
 			state_changed.emit()
@@ -125,7 +154,8 @@ func interact_plot(plot_index: int, is_drag: bool) -> void:
 			var w := state.water_plot(plot_index)
 			if bool(w["ok"]):
 				AudioManager.play("water")
-				plot_feedback.emit(plot_index, "浇水加速!", Color("#9FE8F5"))
+				AudioManager.haptic(14)
+				plot_feedback.emit(plot_index, "浇水加速!", Color("#9FE8F5"), "water")
 				_dirty = true
 				state_changed.emit()
 		elif not is_drag:
@@ -133,12 +163,12 @@ func interact_plot(plot_index: int, is_drag: bool) -> void:
 			toast.emit("%s 生长中（%d%%）" % [crop["name"], roundi(float(p["progress"]) * 100.0)])
 		return
 
-	# Empty plot -> plant selected seed
 	var planted := state.plant_plot(plot_index, selected_seed)
 	if bool(planted["ok"]):
 		AudioManager.play("plant")
+		AudioManager.haptic(12)
 		var crop: Dictionary = GameData.CROPS[selected_seed]
-		plot_feedback.emit(plot_index, "播下 %s" % crop["name"], Color("#B6F29E"))
+		plot_feedback.emit(plot_index, "播下 %s" % crop["name"], Color("#B6F29E"), "plant")
 		_dirty = true
 		state_changed.emit()
 	elif not is_drag:
@@ -151,9 +181,10 @@ func harvest_all() -> void:
 	var res := state.harvest_all_ready()
 	if bool(res["ok"]):
 		AudioManager.play("harvest")
+		AudioManager.haptic(26)
 		for h in res["harvested"]:
 			var crop: Dictionary = GameData.CROPS[h["crop_id"]]
-			plot_feedback.emit(int(h["plot_index"]), "+%d %s" % [int(h["yield_count"]), crop["name"]], Color("#FFE88A"))
+			plot_feedback.emit(int(h["plot_index"]), "+%d %s" % [int(h["yield_count"]), crop["name"]], Color("#FFE88A"), "sparkle")
 		toast.emit("一键丰收了 %d 块梯田！" % res["harvested"].size())
 		_handle_level_ups(res["level_ups"])
 		_dirty = true
@@ -162,12 +193,42 @@ func harvest_all() -> void:
 func interact_courtyard(col: int, row: int) -> void:
 	if not decorate_mode:
 		set_decorate_mode(true)
-		toast.emit("已进入庭院装扮模式，点击草地空位摆放摆件~")
+		toast.emit("已进入庭院装扮模式，可摆放、免费移动或收回摆件~")
 		return
+
+	if selected_deco == "__move__":
+		if moving_deco_from.x < 0:
+			if state.find_decoration_at(col, row) >= 0:
+				moving_deco_from = Vector2i(col, row)
+				AudioManager.play("click")
+				AudioManager.haptic(14)
+				toast.emit("已选中摆件，请点击庭院任意空位免费移过去~")
+				state_changed.emit()
+			else:
+				toast.emit("请先点选一个已摆放的摆件")
+		else:
+			var mv := state.move_decoration(moving_deco_from.x, moving_deco_from.y, col, row)
+			if bool(mv["ok"]):
+				moving_deco_from = Vector2i(-1, -1)
+				AudioManager.play("plant")
+				AudioManager.haptic(16)
+				if bool(mv.get("moved", false)):
+					tile_feedback.emit(col, row, "移动完成!", Color("#C5F2C7"))
+				state_changed.emit()
+				_dirty = true
+			elif mv["reason"] == "tile_occupied":
+				# Switch selection directly to the other decoration
+				moving_deco_from = Vector2i(col, row)
+				AudioManager.play("click")
+				toast.emit("已切换选中该摆件，请点击空位移动~")
+				state_changed.emit()
+		return
+
 	if selected_deco == "__remove__":
 		var rem := state.remove_decoration(col, row)
 		if bool(rem["ok"]):
 			AudioManager.play("coin")
+			AudioManager.haptic(18)
 			tile_feedback.emit(col, row, "收回 +%d文" % int(rem["refund"]), Color("#F6D788"))
 			_dirty = true
 			state_changed.emit()
@@ -178,6 +239,7 @@ func interact_courtyard(col: int, row: int) -> void:
 	var placed := state.place_decoration(selected_deco, col, row)
 	if bool(placed["ok"]):
 		AudioManager.play("harvest")
+		AudioManager.haptic(20)
 		var def: Dictionary = GameData.DECORATIONS[selected_deco]
 		tile_feedback.emit(col, row, "%s 舒适度+%d" % [def["name"], int(def["comfort"])], Color("#FFD4E0"))
 		var new_rads: Array = placed["new_radishes"]
@@ -187,7 +249,7 @@ func interact_courtyard(col: int, row: int) -> void:
 		_dirty = true
 		state_changed.emit()
 	elif placed["reason"] == "tile_occupied":
-		toast.emit("这格已有摆件，可切换到「收回」移走")
+		toast.emit("这格已有摆件，可用「移动」免费挪位或「收回」")
 	elif placed["reason"] == "insufficient_coins":
 		toast.emit("铜钱不足，先完成几个订单攒钱吧~")
 	elif placed["reason"] == "level_locked":
@@ -197,6 +259,7 @@ func tap_radish(radish_id: String) -> void:
 	var res := state.interact_radish(radish_id)
 	if bool(res["ok"]):
 		AudioManager.play("radish")
+		AudioManager.haptic(16)
 		radish_spoke.emit(radish_id, "%s：%s" % [res["name"], res["line"]])
 		if int(res["bonus_coins"]) > 0:
 			toast.emit("摸了摸 %s，开心掉落 +%d文 铜钱！" % [res["name"], int(res["bonus_coins"])])
@@ -208,6 +271,7 @@ func do_unlock_workshop(wid: String) -> void:
 	var res := state.unlock_workshop(wid)
 	if bool(res["ok"]):
 		AudioManager.play("coin")
+		AudioManager.haptic(22)
 		building_feedback.emit("workshop", "修建 %s!" % GameData.WORKSHOPS[wid]["name"], Color("#F7E096"))
 		_handle_level_ups(res["level_ups"])
 		_dirty = true
@@ -217,6 +281,7 @@ func do_start_workshop(wid: String) -> void:
 	var res := state.start_workshop_job(wid)
 	if bool(res["ok"]):
 		AudioManager.play("plant")
+		AudioManager.haptic(14)
 		_dirty = true
 		state_changed.emit()
 
@@ -224,6 +289,7 @@ func do_collect_workshop(wid: String) -> void:
 	var res := state.collect_workshop_job(wid)
 	if bool(res["ok"]):
 		AudioManager.play("harvest")
+		AudioManager.haptic(20)
 		building_feedback.emit("workshop", "+%d %s" % [int(res["count"]), res["product_name"]], Color("#FFE88A"))
 		toast.emit("收取了 %d 份 %s！" % [int(res["count"]), res["product_name"]])
 		_handle_level_ups(res["level_ups"])
@@ -234,8 +300,13 @@ func do_cook(rid: String) -> void:
 	var res := state.cook_dish(rid)
 	if bool(res["ok"]):
 		AudioManager.play("cook")
-		building_feedback.emit("kitchen", "出锅 %s!" % res["recipe_name"], Color("#FFD28A"))
-		toast.emit("香喷喷的「%s」出锅啦！" % res["recipe_name"])
+		AudioManager.haptic(20)
+		if bool(res.get("bonus_dish", false)):
+			building_feedback.emit("kitchen", "双份 %s!" % res["recipe_name"], Color("#FFE07D"))
+			toast.emit("掌勺萝助力！一次出锅 2 份「%s」！" % res["recipe_name"])
+		else:
+			building_feedback.emit("kitchen", "出锅 %s!" % res["recipe_name"], Color("#FFD28A"))
+			toast.emit("香喷喷的「%s」出锅啦！" % res["recipe_name"])
 		_handle_level_ups(res["level_ups"])
 		_dirty = true
 		state_changed.emit()
@@ -244,6 +315,7 @@ func do_fulfill_order(oid: String) -> void:
 	var res := state.fulfill_order(oid)
 	if bool(res["ok"]):
 		AudioManager.play("coin")
+		AudioManager.haptic(22)
 		building_feedback.emit("orders", "+%d文" % int(res["coins"]), Color("#FFE88A"))
 		toast.emit("订单交付成功！获得 %d 文与 %d 经验" % [int(res["coins"]), int(res["xp"])])
 		_handle_level_ups(res["level_ups"])
@@ -261,8 +333,19 @@ func do_serve_guest() -> void:
 	var res := state.serve_guest()
 	if bool(res["ok"]):
 		AudioManager.play("coin")
+		AudioManager.haptic(24)
 		building_feedback.emit("orders", "招待 +%d文" % int(res["coins"]), Color("#FFE88A"))
 		toast.emit("%s 心满意足离开，留下 %d 文赏金！" % [res["villager_name"], int(res["coins"])])
+		_handle_level_ups(res["level_ups"])
+		_dirty = true
+		state_changed.emit()
+
+func do_claim_goal(goal_id: String) -> void:
+	var res := state.claim_goal(goal_id)
+	if bool(res["ok"]):
+		AudioManager.play("coin")
+		AudioManager.haptic(24)
+		toast.emit("杂记目标达成！领取 %d 文铜钱与 %d 经验！" % [int(res["coins"]), int(res["xp"])])
 		_handle_level_ups(res["level_ups"])
 		_dirty = true
 		state_changed.emit()
@@ -271,6 +354,7 @@ func do_sell_item(item_id: String, qty: int) -> void:
 	var res := state.sell_item(item_id, qty)
 	if bool(res["ok"]):
 		AudioManager.play("coin")
+		AudioManager.haptic(16)
 		toast.emit("售出获得 +%d 文铜钱" % int(res["coins"]))
 		_dirty = true
 		state_changed.emit()
