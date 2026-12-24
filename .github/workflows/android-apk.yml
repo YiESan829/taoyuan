@@ -10,6 +10,8 @@ on:
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       GODOT_VERSION: "4.8-stable"
       GODOT_TEMPLATE_DIR: "4.8.stable"
@@ -71,3 +73,17 @@ jobs:
           name: taoyuan-android-debug-apk
           path: build/taoyuan-android-debug.apk
           retention-days: 30
+
+      - name: Publish latest direct-download APK Release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest build/taoyuan-android-debug.apk --clobber
+          else
+            gh release create latest build/taoyuan-android-debug.apk \
+              --title "桃源深处有人家 · 安卓最新版 (Godot 4.8)" \
+              --notes "自动构建的 Godot 4.8-stable 离线安卓安装包（支持 arm64-v8a 与 armeabi-v7a）。直接下载 taoyuan-android-debug.apk 安装即可离线游玩。" \
+              --latest
+          fi
