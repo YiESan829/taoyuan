@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SAVE_VERSION: int = 1
+const SAVE_VERSION: int = 2
 const MAX_OFFLINE_SECONDS: float = 4.0 * 3600.0
 const WORKSHOP_MAX_QUEUE: int = 3
 const WATER_SPEED_MULTIPLIER: float = 1.65
@@ -14,36 +14,42 @@ const CROPS: Dictionary = {
 	"wheat": {
 		"id": "wheat", "name": "小麦", "icon": "麦", "grow_time": 12.0,
 		"seed_cost": 2, "sell_price": 6, "yield_count": 2, "xp": 4, "unlock_level": 1,
+		"sprite": "res://assets/sprites/crop_wheat.png",
 		"color": Color("#E2B74B"), "stalk_color": Color("#8CA852"),
 		"desc": "金黄饱满，可磨成细腻面粉"
 	},
 	"cabbage": {
 		"id": "cabbage", "name": "小白菜", "icon": "菜", "grow_time": 16.0,
 		"seed_cost": 4, "sell_price": 10, "yield_count": 2, "xp": 6, "unlock_level": 1,
+		"sprite": "res://assets/sprites/crop_cabbage.png",
 		"color": Color("#7BC06B"), "stalk_color": Color("#4E8C44"),
 		"desc": "水灵脆嫩，清炒腌渍皆相宜"
 	},
 	"rice": {
 		"id": "rice", "name": "水稻", "icon": "稻", "grow_time": 22.0,
 		"seed_cost": 6, "sell_price": 15, "yield_count": 2, "xp": 9, "unlock_level": 2,
+		"sprite": "res://assets/sprites/crop_rice.png",
 		"color": Color("#DFCA6E"), "stalk_color": Color("#6D9E4C"),
 		"desc": "山泉灌溉，煮饭米香四溢"
 	},
 	"soybean": {
 		"id": "soybean", "name": "黄豆", "icon": "豆", "grow_time": 26.0,
 		"seed_cost": 8, "sell_price": 19, "yield_count": 2, "xp": 12, "unlock_level": 2,
+		"sprite": "res://assets/sprites/crop_soybean.png",
 		"color": Color("#C8A858"), "stalk_color": Color("#5B8D47"),
 		"desc": "粒大油润，点浆做豆腐的上品"
 	},
 	"sugarcane": {
 		"id": "sugarcane", "name": "甘蔗", "icon": "蔗", "grow_time": 34.0,
 		"seed_cost": 12, "sell_price": 28, "yield_count": 2, "xp": 16, "unlock_level": 3,
+		"sprite": "res://assets/sprites/crop_sugarcane.png",
 		"color": Color("#73AC5E"), "stalk_color": Color("#497A3E"),
 		"desc": "清甜多汁，熬煮古法红糖"
 	},
 	"peach": {
 		"id": "peach", "name": "仙桃", "icon": "桃", "grow_time": 46.0,
 		"seed_cost": 18, "sell_price": 44, "yield_count": 2, "xp": 24, "unlock_level": 4,
+		"sprite": "res://assets/sprites/crop_peach.png",
 		"color": Color("#F2939B"), "stalk_color": Color("#7A5448"),
 		"desc": "萝萝山灵果，可酿十里桃花酿"
 	}
@@ -155,6 +161,7 @@ const RADISHES: Array[Dictionary] = [
 		"id": "gengtian", "name": "耕田萝", "title": "梯田小能手",
 		"unlock_level": 1, "unlock_comfort": 0,
 		"sprite": "res://assets/sprites/radish_gengtian.png",
+		"perk": "梯田作物生长速度 +10%",
 		"lines": [
 			"哼哧哼哧，今天的泥土真松软萝卜~",
 			"浇过山泉水的庄稼长得飞快哦！",
@@ -165,6 +172,7 @@ const RADISHES: Array[Dictionary] = [
 		"id": "zuofan", "name": "掌勺萝", "title": "农家小厨神",
 		"unlock_level": 1, "unlock_comfort": 0,
 		"sprite": "res://assets/sprites/radish_zuofan.png",
+		"perk": "下厨 18% 概率多出 1 份热菜",
 		"lines": [
 			"灶火旺旺的，快来做道拿手好菜吧！",
 			"闻到香味了吗？那是桃源的烟火气~",
@@ -175,6 +183,7 @@ const RADISHES: Array[Dictionary] = [
 		"id": "chanzui", "name": "馋嘴萝", "title": "试吃小团子",
 		"unlock_level": 2, "unlock_comfort": 35,
 		"sprite": "res://assets/sprites/radish_chanzui.png",
+		"perk": "山门食客点菜赏金 +10%",
 		"lines": [
 			"咕噜咕噜…桂花糕什么时候出锅呀？",
 			"我只是帮忙闻一闻香不香，才没偷吃！",
@@ -184,7 +193,8 @@ const RADISHES: Array[Dictionary] = [
 	{
 		"id": "dadun", "name": "打盹萝", "title": "午睡鉴赏家",
 		"unlock_level": 3, "unlock_comfort": 75,
-		"sprite": "res://assets/sprites/radish_gengtian.png",
+		"sprite": "res://assets/sprites/radish_dadun.png",
+		"perk": "浇水立推进度提升至 +18%",
 		"lines": [
 			"呼噜…桃树荫下最适合晒太阳了…",
 			"云朵飘得好慢呀，我们也慢一点吧~",
@@ -194,7 +204,8 @@ const RADISHES: Array[Dictionary] = [
 	{
 		"id": "banyun", "name": "邮差萝", "title": "蒲公英跑腿",
 		"unlock_level": 4, "unlock_comfort": 120,
-		"sprite": "res://assets/sprites/radish_zuofan.png",
+		"sprite": "res://assets/sprites/radish_banyun.png",
+		"perk": "蒲公英订单经验奖励 +20%",
 		"lines": [
 			"山下的蒲公英订单我都背上来啦！",
 			"货郎叔叔夸咱们萝萝山越来越热闹啦~",
@@ -205,12 +216,23 @@ const RADISHES: Array[Dictionary] = [
 		"id": "guanhua", "name": "观花萝", "title": "赏景小雅士",
 		"unlock_level": 5, "unlock_comfort": 180,
 		"sprite": "res://assets/sprites/radish_guanhua.png",
+		"perk": "庭院总舒适度额外 +15%",
 		"lines": [
 			"一片桃花瓣正好落在我头顶叶子上啦~",
 			"有山有水有良田，真是好桃源！",
 			"夜里石灯亮起来的时候，庭院最温柔啦~"
 		]
 	}
+]
+
+const GOAL_TEMPLATES: Array[Dictionary] = [
+	{"metric": "harvest", "title": "丰收农忙：收获 %d 份作物", "base_target": 6, "step": 4, "coins": 28, "xp": 16},
+	{"metric": "water", "title": "山泉润田：为梯田浇水 %d 次", "base_target": 3, "step": 2, "coins": 22, "xp": 14},
+	{"metric": "craft", "title": "匠心工坊：收取 %d 份工坊成品", "base_target": 2, "step": 1, "coins": 36, "xp": 20},
+	{"metric": "cook", "title": "灶火生烟：下厨烹制 %d 道热菜", "base_target": 2, "step": 1, "coins": 40, "xp": 24},
+	{"metric": "order", "title": "蒲公英信使：交付 %d 份村民订单", "base_target": 2, "step": 1, "coins": 48, "xp": 26},
+	{"metric": "guest", "title": "蓬荜生辉：招待 %d 位山门食客", "base_target": 1, "step": 1, "coins": 55, "xp": 30},
+	{"metric": "pet", "title": "萝萝相伴：逗乐小萝卜人 %d 次", "base_target": 2, "step": 1, "coins": 25, "xp": 15}
 ]
 
 const VILLAGERS: Array[Dictionary] = [

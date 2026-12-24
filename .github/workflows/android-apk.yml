@@ -2,7 +2,7 @@ name: Build Android APK (Godot 4.8)
 
 on:
   push:
-    branches: [ main, "feat/**" ]
+    branches: [ main, "feat/**", "fix/**" ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -20,38 +20,48 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Download Godot ${{ env.GODOT_VERSION }} & Export Templates
-        run: |
-          mkdir -p /tmp/godot "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}"
-          curl -sSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot/godot.zip
-          unzip -oq /tmp/godot/godot.zip -d /tmp/godot
-          chmod +x "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64"
-          ln -sf "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /tmp/godot/godot
+      - name: Cache Godot ${{ env.GODOT_VERSION }} & Export Templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/godot-cache
+            ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-4.8-stable-linux-android-v1
 
-          curl -sSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/godot/templates.tpz
-          unzip -oq /tmp/godot/templates.tpz -d /tmp/godot/tpl
-          mv /tmp/godot/tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}/"
+      - name: Download Godot ${{ env.GODOT_VERSION }} & Export Templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/godot-cache "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}"
+          curl -sSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -oq /tmp/godot.zip -d /tmp/godot-cache
+          chmod +x "/tmp/godot-cache/Godot_v${GODOT_VERSION}_linux.x86_64"
+          ln -sf "/tmp/godot-cache/Godot_v${GODOT_VERSION}_linux.x86_64" /tmp/godot-cache/godot
+
+          curl -sSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -oq /tmp/templates.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}/"
 
       - name: Import Godot project & run headless unit tests
         run: |
-          /tmp/godot/godot --headless --path godot --import
-          /tmp/godot/godot --headless --path godot --script res://tests/test_game_state.gd
-          /tmp/godot/godot --headless --path godot --quit-after 5
+          /tmp/godot-cache/godot --headless --path godot --import
+          /tmp/godot-cache/godot --headless --path godot --script res://tests/test_game_state.gd
+          /tmp/godot-cache/godot --headless --path godot --quit-after 5
 
-      - name: Configure Android SDK 36, debug keystore & export Android APK
+      - name: Configure Android SDK 36, signing keystore & export Release APK
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.1.0" "platforms;android-36" > /dev/null
           mkdir -p "$HOME/.android" "$HOME/.config/godot" build
           keytool -genkeypair -v \
-            -keystore "$HOME/.android/debug.keystore" \
-            -storepass android -alias androiddebugkey -keypass android \
+            -keystore "$HOME/.android/taoyuan-release.keystore" \
+            -storepass taoyuanpass -alias taoyuankey -keypass taoyuanpass \
             -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+            -dname "CN=Taoyuan Personal,O=Taoyuan,C=CN"
 
           cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -59,19 +69,27 @@ jobs:
           [resource]
           export/android/android_sdk_path = "${ANDROID_HOME}"
           export/android/java_sdk_path = "${JAVA_HOME}"
-          export/android/debug_keystore = "$HOME/.android/debug.keystore"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
+          export/android/debug_keystore = "$HOME/.android/taoyuan-release.keystore"
+          export/android/debug_keystore_user = "taoyuankey"
+          export/android/debug_keystore_pass = "taoyuanpass"
           EOF
 
-          /tmp/godot/godot --headless --path godot --export-debug "Android" "../build/taoyuan-android-debug.apk"
-          ls -lh build/taoyuan-android-debug.apk
+          # Inject personal release keystore into export_presets.cfg cleanly for CI Release APK
+          cat >> godot/export_presets.cfg <<EOF
+          keystore/release="$HOME/.android/taoyuan-release.keystore"
+          keystore/release_user="taoyuankey"
+          keystore/release_password="taoyuanpass"
+          EOF
+
+          /tmp/godot-cache/godot --headless --path godot --export-release "Android" "../build/taoyuan-android.apk"
+          "${ANDROID_HOME}/build-tools/36.1.0/apksigner" verify --verbose build/taoyuan-android.apk
+          ls -lh build/taoyuan-android.apk
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: taoyuan-android-debug-apk
-          path: build/taoyuan-android-debug.apk
+          name: taoyuan-android-apk
+          path: build/taoyuan-android.apk
           retention-days: 30
 
       - name: Publish latest direct-download APK Release
@@ -80,10 +98,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest build/taoyuan-android-debug.apk --clobber
+            gh release upload latest build/taoyuan-android.apk --clobber
           else
-            gh release create latest build/taoyuan-android-debug.apk \
-              --title "桃源深处有人家 · 安卓最新版 (Godot 4.8)" \
-              --notes "自动构建的 Godot 4.8-stable 离线安卓安装包（支持 arm64-v8a 与 armeabi-v7a）。直接下载 taoyuan-android-debug.apk 安装即可离线游玩。" \
+            gh release create latest build/taoyuan-android.apk \
+              --title "桃源深处有人家 · 安卓最新版 v1.1 (Godot 4.8 Release)" \
+              --notes "Godot 4.8-stable 精简优化版离线安卓 Release 安装包（arm64-v8a，内置霞鹜文楷字体、全手绘水彩农田与小萝卜人、古筝循环背景乐与双指触控优化）。直接下载 taoyuan-android.apk 安装即可离线游玩。" \
               --latest
           fi
