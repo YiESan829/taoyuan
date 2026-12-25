@@ -32,6 +32,8 @@ var _nav_deco_btn: Button
 var _nav_ws_btn: Button
 var _nav_kitchen_btn: Button
 var _nav_orders_btn: Button
+var _nav_bag_btn: Button
+var _set_btn: Button
 var _toast_label: Label
 var _toast_panel: PanelContainer
 var _toast_timer: float = 0.0
@@ -61,6 +63,7 @@ func _ready() -> void:
 	GameManager.open_panel_requested.connect(_open_modal)
 	GameManager.toast.connect(_show_toast)
 	GameManager.level_up.connect(_on_level_up)
+	UpdateManager.status_changed.connect(_refresh_all)
 
 	_refresh_all()
 	if GameManager.offline_welcome_sec >= 10:
@@ -267,16 +270,16 @@ func _build_hud() -> void:
 	)
 	top_bar.add_child(_sfx_btn)
 
-	var set_btn := Button.new()
-	set_btn.text = "手记"
-	set_btn.custom_minimum_size = Vector2(60.0, 42.0)
-	_style_button(set_btn, COLOR_PAPER, COLOR_INK, 20, 15)
-	set_btn.pressed.connect(func():
+	_set_btn = Button.new()
+	_set_btn.text = "手记"
+	_set_btn.custom_minimum_size = Vector2(60.0, 42.0)
+	_style_button(_set_btn, COLOR_PAPER, COLOR_INK, 20, 15)
+	_set_btn.pressed.connect(func():
 		AudioManager.play("click")
 		_confirm_reset_armed = false
 		_open_modal("settings")
 	)
-	top_bar.add_child(set_btn)
+	top_bar.add_child(_set_btn)
 
 	# --- DECORATE FLOATING TOOLBAR ---
 	_deco_bar = PanelContainer.new()
@@ -357,13 +360,13 @@ func _build_hud() -> void:
 		AudioManager.play("click")
 		GameManager.set_decorate_mode(not GameManager.decorate_mode)
 	)
-	var nav_bag_btn := _make_nav_button("仓房", func(): _open_modal("bag"))
+	_nav_bag_btn = _make_nav_button("仓房", func(): _open_modal("bag"))
 
 	nav_hbox.add_child(_nav_ws_btn)
 	nav_hbox.add_child(_nav_kitchen_btn)
 	nav_hbox.add_child(_nav_orders_btn)
 	nav_hbox.add_child(_nav_deco_btn)
-	nav_hbox.add_child(nav_bag_btn)
+	nav_hbox.add_child(_nav_bag_btn)
 	bottom_row.add_child(nav_dock)
 
 func _make_nav_button(label_txt: String, cb: Callable) -> Button:
@@ -504,11 +507,20 @@ func _refresh_hud_numbers() -> void:
 	var comf: int = st.compute_comfort()
 	var bonus_pct: int = roundi(st.get_comfort_bonus_rate() * 100.0)
 	_comfort_label.text = "舒适 %d (+%d%%)" % [comf, bonus_pct]
-	_shichen_label.text = "第%d日 · %s" % [st.day_count, st.get_shichen_label()]
+	var wshort: String = String(GameData.WEATHERS.get(st.weather, {}).get("short", "晴"))
+	_shichen_label.text = "第%d日 · %s · %s" % [st.day_count, st.get_shichen_label(), wshort]
 
 	var claimable_goals: int = st.get_claimable_goal_count()
 	_goals_btn.text = "杂记(%d)" % claimable_goals if claimable_goals > 0 else "杂记"
 	_style_button(_goals_btn, COLOR_GOLD if claimable_goals > 0 else COLOR_PAPER, Color("#4D2D0E") if claimable_goals > 0 else COLOR_INK, 20, 15)
+
+	if _set_btn != null:
+		if UpdateManager.update_available:
+			_set_btn.text = "手记(新)"
+			_style_button(_set_btn, COLOR_VERMILION, Color.WHITE, 20, 15)
+		else:
+			_set_btn.text = "手记"
+			_style_button(_set_btn, COLOR_PAPER, COLOR_INK, 20, 15)
 
 	var ready_plots: int = 0
 	for p in st.plots:
@@ -529,6 +541,10 @@ func _refresh_hud_numbers() -> void:
 	if not st.guest.is_empty() and st.has_items({st.guest["dish_id"]: int(st.guest["qty"])}):
 		ord_ready += 1
 	_nav_orders_btn.text = "订单(%d)" % ord_ready if ord_ready > 0 else "订单"
+
+	if _nav_bag_btn != null:
+		var alm_new: int = st.get_unclaimed_almanac_count()
+		_nav_bag_btn.text = "仓房(%d)" % alm_new if alm_new > 0 else "仓房"
 
 var _tex_cache: Dictionary = {}
 
@@ -770,12 +786,20 @@ func _render_modal_body() -> void:
 					row.add_child(cbtn)
 
 				var sbtn := Button.new()
-				sbtn.text = "开始加工"
-				sbtn.custom_minimum_size = Vector2(106.0, 44.0)
+				sbtn.text = "加工"
+				sbtn.custom_minimum_size = Vector2(78.0, 44.0)
 				sbtn.disabled = q.size() >= GameData.WORKSHOP_MAX_QUEUE or not st.has_items(def["inputs"])
 				_style_button(sbtn, COLOR_JADE, Color.WHITE, 12, 15)
 				sbtn.pressed.connect(func(): GameManager.do_start_workshop(wid))
 				row.add_child(sbtn)
+
+				var fbtn := Button.new()
+				fbtn.text = "排满"
+				fbtn.custom_minimum_size = Vector2(72.0, 44.0)
+				fbtn.disabled = q.size() >= GameData.WORKSHOP_MAX_QUEUE or not st.has_items(def["inputs"])
+				_style_button(fbtn, COLOR_PAPER_HEAD, COLOR_INK, 12, 15)
+				fbtn.pressed.connect(func(): GameManager.do_fill_workshop(wid))
+				row.add_child(fbtn)
 
 			_modal_content.add_child(card)
 
@@ -829,11 +853,12 @@ func _render_modal_body() -> void:
 			var g := st.guest
 			var dish: Dictionary = GameData.RECIPES[g["dish_id"]]
 			var greq := {g["dish_id"]: int(g["qty"])}
+			var can_serve_g := st.has_items(greq)
 			var bonus_g: float = st.get_comfort_bonus_rate() + (0.10 if st.has_radish("chanzui") else 0.0)
 			var payout: int = roundi(float(g["reward_coins"]) * (1.0 + bonus_g))
 			var gcard := _make_item_card(true)
 			var grow := HBoxContainer.new()
-			grow.add_theme_constant_override("separation", 12)
+			grow.add_theme_constant_override("separation", 10)
 			gcard.add_child(grow)
 			grow.add_child(_make_thumb(String(dish["sprite"]), 64.0, false))
 			var gleft := VBoxContainer.new()
@@ -851,11 +876,19 @@ func _render_modal_body() -> void:
 			gs.add_theme_font_size_override("font_size", 14)
 			gs.add_theme_color_override("font_color", COLOR_INK)
 			gleft.add_child(gs)
+			if not can_serve_g:
+				var cook_jump := Button.new()
+				cook_jump.text = "去下厨"
+				cook_jump.custom_minimum_size = Vector2(82.0, 44.0)
+				cook_jump.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				_style_button(cook_jump, COLOR_PAPER_SOLID, COLOR_JADE_DARK, 12, 15)
+				cook_jump.pressed.connect(func(): AudioManager.play("click"); _open_modal("kitchen"))
+				grow.add_child(cook_jump)
 			var gbtn := Button.new()
 			gbtn.text = "端菜招待"
-			gbtn.custom_minimum_size = Vector2(114.0, 46.0)
+			gbtn.custom_minimum_size = Vector2(106.0, 44.0)
 			gbtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			gbtn.disabled = not st.has_items(greq)
+			gbtn.disabled = not can_serve_g
 			_style_button(gbtn, COLOR_GOLD, Color("#4D2D0E"), 12, 15)
 			gbtn.pressed.connect(func(): GameManager.do_serve_guest())
 			grow.add_child(gbtn)
@@ -865,6 +898,10 @@ func _render_modal_body() -> void:
 
 		for ord in st.orders:
 			var can_do := st.has_items(ord["reqs"])
+			var needs_missing_dish := false
+			for rk in ord["reqs"].keys():
+				if GameData.RECIPES.has(rk) and int(st.inventory.get(rk, 0)) < int(ord["reqs"][rk]):
+					needs_missing_dish = true
 			var payout: int = roundi(float(ord["reward_coins"]) * (1.0 + st.get_comfort_bonus_rate()))
 			var xp_show: int = roundi(float(ord["reward_xp"]) * (1.20 if st.has_radish("banyun") else 1.0))
 			var card := _make_item_card(can_do)
@@ -893,10 +930,19 @@ func _render_modal_body() -> void:
 			s.add_theme_color_override("font_color", COLOR_MUTED)
 			left.add_child(s)
 
+			if needs_missing_dish and not can_do:
+				var qcook := Button.new()
+				qcook.text = "去下厨"
+				qcook.custom_minimum_size = Vector2(78.0, 44.0)
+				qcook.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				_style_button(qcook, COLOR_PAPER_SOLID, COLOR_JADE_DARK, 12, 14)
+				qcook.pressed.connect(func(): AudioManager.play("click"); _open_modal("kitchen"))
+				row.add_child(qcook)
+
 			var oid: String = ord["id"]
 			var rbtn := Button.new()
 			rbtn.text = "换单"
-			rbtn.custom_minimum_size = Vector2(72.0, 44.0)
+			rbtn.custom_minimum_size = Vector2(68.0, 44.0)
 			rbtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			_style_button(rbtn, COLOR_PAPER_SOLID, COLOR_INK, 12, 15)
 			rbtn.pressed.connect(func(): GameManager.do_refresh_order(oid))
@@ -904,7 +950,7 @@ func _render_modal_body() -> void:
 
 			var fbtn := Button.new()
 			fbtn.text = "交付"
-			fbtn.custom_minimum_size = Vector2(88.0, 44.0)
+			fbtn.custom_minimum_size = Vector2(82.0, 44.0)
 			fbtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			fbtn.disabled = not can_do
 			_style_button(fbtn, COLOR_JADE, Color.WHITE, 12, 15)
@@ -913,18 +959,27 @@ func _render_modal_body() -> void:
 			_modal_content.add_child(card)
 
 	elif _current_modal == "bag":
-		_modal_title.text = "仓房与小萝卜人"
+		_modal_title.text = "仓房 · 图鉴 · 小萝卜人"
+		var alm_entries := GameData.get_all_almanac_entries()
+		var alm_found: int = st.get_almanac_discovered_count()
+		var alm_new: int = st.get_unclaimed_almanac_count()
 		var tabs := HBoxContainer.new()
-		tabs.add_theme_constant_override("separation", 10)
+		tabs.add_theme_constant_override("separation", 8)
 		var t1 := Button.new()
 		t1.text = "仓房物资"
-		t1.custom_minimum_size = Vector2(120.0, 42.0)
+		t1.custom_minimum_size = Vector2(114.0, 42.0)
 		_style_button(t1, COLOR_JADE if _bag_tab == "warehouse" else COLOR_PAPER_HEAD, Color.WHITE if _bag_tab == "warehouse" else COLOR_INK, 18, 15)
 		t1.pressed.connect(func(): _bag_tab = "warehouse"; _render_modal_body())
 		tabs.add_child(t1)
+		var t_alm := Button.new()
+		t_alm.text = "桃源图鉴(%d/%d)%s" % [alm_found, alm_entries.size(), "!" if alm_new > 0 else ""]
+		t_alm.custom_minimum_size = Vector2(168.0, 42.0)
+		_style_button(t_alm, COLOR_JADE if _bag_tab == "almanac" else (COLOR_GOLD if alm_new > 0 else COLOR_PAPER_HEAD), Color.WHITE if _bag_tab == "almanac" else COLOR_INK, 18, 15)
+		t_alm.pressed.connect(func(): _bag_tab = "almanac"; _render_modal_body())
+		tabs.add_child(t_alm)
 		var t2 := Button.new()
 		t2.text = "萝萝名册 (%d/%d)" % [st.get_unlocked_radishes().size(), GameData.RADISHES.size()]
-		t2.custom_minimum_size = Vector2(160.0, 42.0)
+		t2.custom_minimum_size = Vector2(154.0, 42.0)
 		_style_button(t2, COLOR_JADE if _bag_tab == "radishes" else COLOR_PAPER_HEAD, Color.WHITE if _bag_tab == "radishes" else COLOR_INK, 18, 15)
 		t2.pressed.connect(func(): _bag_tab = "radishes"; _render_modal_body())
 		tabs.add_child(t2)
@@ -969,6 +1024,49 @@ func _render_modal_body() -> void:
 						ba.pressed.connect(func(): GameManager.do_sell_item(item_id, count))
 						row.add_child(ba)
 					_modal_content.add_child(card)
+		elif _bag_tab == "almanac":
+			_add_hint("收录萝萝山全部 38 项手绘风物（10种作物 · 4种工坊 · 12道佳肴 · 6件庭院 · 6位小萝卜人）。每解锁新图鉴可领取首发现赏金 +20文、+10经验！")
+			for entry in alm_entries:
+				var ekey: String = entry["key"]
+				var found: bool = st.discovered.has(ekey)
+				var claimed: bool = st.claimed_almanac.has(ekey)
+				var claimable: bool = found and not claimed
+				var card := _make_item_card(claimable)
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 12)
+				card.add_child(row)
+				row.add_child(_make_thumb(String(entry["sprite"]), 56.0, not found))
+				var left := VBoxContainer.new()
+				left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				row.add_child(left)
+				var t := Label.new()
+				t.text = "[%s] %s" % [entry["category"], entry["name"] if found else "？？？"]
+				t.add_theme_font_size_override("font_size", 17)
+				t.add_theme_color_override("font_color", COLOR_INK if found else COLOR_MUTED)
+				left.add_child(t)
+				var d := Label.new()
+				d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				d.text = entry["desc"] if found else "尚未发现，继续种田、下厨与装扮即可点亮图鉴"
+				d.add_theme_font_size_override("font_size", 14)
+				d.add_theme_color_override("font_color", COLOR_MUTED)
+				left.add_child(d)
+				if claimable:
+					var cbtn := Button.new()
+					cbtn.text = "领 +20文"
+					cbtn.custom_minimum_size = Vector2(98.0, 42.0)
+					cbtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+					_style_button(cbtn, COLOR_GOLD, Color("#4D2D0E"), 12, 14)
+					cbtn.pressed.connect(func(): GameManager.do_claim_almanac(ekey))
+					row.add_child(cbtn)
+				elif found:
+					var done_lbl := Label.new()
+					done_lbl.text = "已收录"
+					done_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+					done_lbl.add_theme_font_size_override("font_size", 14)
+					done_lbl.add_theme_color_override("font_color", COLOR_JADE)
+					row.add_child(done_lbl)
+				_modal_content.add_child(card)
 		else:
 			_add_hint("每位小萝卜人安居萝萝山后都会自动提供专属被动加成！点按它们可以逗趣互动、涨好感并掉落铜钱。")
 			for r in GameData.RADISHES:
@@ -1008,27 +1106,99 @@ func _render_modal_body() -> void:
 				_modal_content.add_child(card)
 
 	elif _current_modal == "settings":
-		_modal_title.text = "桃源手记与本地存档"
-		_add_hint("• 梯田耕种：底部选好种子，单指点击或按住滑过梯田即可连片播种、浇水加速或收割。\n• 视角操控：单指在空地拖动平移山景，双指捏合流畅缩放。\n• 庭院装扮：支持免费「移动」已摆放摆件，无需拆除重买。\n• 安全离线存档：采用双备份原子写入，切后台或退出自动保存。")
+		_modal_title.text = "桃源手记 · 更新与存档"
+		_add_hint("• 梯田耕种：单指滑过梯田连片播种/浇水/收割；山间细雨与耕田萝都会自动帮你浇水。\n• 视角操控：单指空地拖动平移，双指捏合缩放。\n• 离线优先：无网也能畅玩；有网时可在此一键检查并覆盖更新，不丢进度。")
+
+		# In-App Updater Card
+		var up_card := _make_item_card(UpdateManager.update_available)
+		var up_row := HBoxContainer.new()
+		up_row.add_theme_constant_override("separation", 10)
+		up_card.add_child(up_row)
+		var up_left := VBoxContainer.new()
+		up_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		up_row.add_child(up_left)
+		var up_title := Label.new()
+		up_title.text = "应用版本：v%s（构建 #%d）" % [GameData.APP_VERSION_NAME, GameData.APP_VERSION_CODE]
+		up_title.add_theme_font_size_override("font_size", 17)
+		up_title.add_theme_color_override("font_color", COLOR_INK)
+		up_left.add_child(up_title)
+		var up_sub := Label.new()
+		up_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		up_sub.add_theme_font_size_override("font_size", 14)
+		up_sub.add_theme_color_override("font_color", COLOR_VERMILION if UpdateManager.update_available else COLOR_MUTED)
+		if UpdateManager.status == "checking":
+			up_sub.text = "正在检查 GitHub Release 最新版本…"
+		elif UpdateManager.update_available:
+			up_sub.text = "发现新版本 v%s！%s" % [UpdateManager.latest_version_name, UpdateManager.latest_notes]
+		elif UpdateManager.status == "up_to_date":
+			up_sub.text = "当前已是最新正式版，安心种田吧~"
+		elif UpdateManager.status == "offline":
+			up_sub.text = UpdateManager.last_error
+		else:
+			up_sub.text = "点击右侧「检查更新」可获取最新安卓安装包（离线不影响游玩）。"
+		up_left.add_child(up_sub)
+
+		var chk_btn := Button.new()
+		chk_btn.text = "检查中…" if UpdateManager.status == "checking" else "检查更新"
+		chk_btn.custom_minimum_size = Vector2(104.0, 44.0)
+		chk_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		chk_btn.disabled = UpdateManager.status == "checking"
+		_style_button(chk_btn, COLOR_PAPER_SOLID, COLOR_INK, 12, 15)
+		chk_btn.pressed.connect(func(): AudioManager.play("click"); UpdateManager.check_for_updates(true))
+		up_row.add_child(chk_btn)
+
+		if UpdateManager.update_available:
+			var dl_btn := Button.new()
+			dl_btn.text = "下载 v%s" % UpdateManager.latest_version_name
+			dl_btn.custom_minimum_size = Vector2(118.0, 44.0)
+			dl_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			_style_button(dl_btn, COLOR_GOLD, Color("#4D2D0E"), 12, 15)
+			dl_btn.pressed.connect(func(): AudioManager.play("click"); UpdateManager.open_download())
+			up_row.add_child(dl_btn)
+		_modal_content.add_child(up_card)
+
+		# Stats card
 		var stat_card := _make_item_card()
 		var slbl := Label.new()
 		slbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		slbl.text = "山中岁时记：收获 %d 份作物 · 烹制 %d 道菜肴 · 完成 %d 份订单 · 招待 %d 位食客 · 达成 %d 项杂记 · 逗乐萝卜 %d 次" % [
+		slbl.text = "山中岁时记：收获 %d 份作物 · 烹制 %d 道菜肴 · 完成 %d 份订单 · 招待 %d 位食客 · 达成 %d 项杂记 · 点亮 %d/%d 图鉴" % [
 			int(st.stats.get("harvested", 0)), int(st.stats.get("cooked", 0)),
 			int(st.stats.get("orders_completed", 0)), int(st.stats.get("guests_served", 0)),
-			int(st.stats.get("goals_claimed", 0)), int(st.stats.get("radish_pets", 0))
+			int(st.stats.get("goals_claimed", 0)), st.get_almanac_discovered_count(), GameData.get_all_almanac_entries().size()
 		]
-		slbl.add_theme_font_size_override("font_size", 16)
+		slbl.add_theme_font_size_override("font_size", 15)
 		slbl.add_theme_color_override("font_color", COLOR_INK)
 		stat_card.add_child(slbl)
 		_modal_content.add_child(stat_card)
 
+		# Portable Save Code Backup/Restore row
+		var backup_row := HBoxContainer.new()
+		backup_row.add_theme_constant_override("separation", 10)
+		var copy_code_btn := Button.new()
+		copy_code_btn.text = "复制存档码(备份)"
+		copy_code_btn.custom_minimum_size = Vector2(162.0, 44.0)
+		_style_button(copy_code_btn, COLOR_PAPER_HEAD, COLOR_INK, 12, 15)
+		copy_code_btn.pressed.connect(func(): GameManager.copy_save_code_to_clipboard())
+		backup_row.add_child(copy_code_btn)
+
+		var paste_code_btn := Button.new()
+		paste_code_btn.text = "从剪贴板恢复存档"
+		paste_code_btn.custom_minimum_size = Vector2(168.0, 44.0)
+		_style_button(paste_code_btn, COLOR_PAPER_SOLID, COLOR_JADE_DARK, 12, 15)
+		paste_code_btn.pressed.connect(func():
+			if GameManager.import_save_code_from_clipboard():
+				_close_modal()
+		)
+		backup_row.add_child(paste_code_btn)
+		_modal_content.add_child(backup_row)
+
+		# Settings & Reset row
 		var act := HBoxContainer.new()
 		act.add_theme_constant_override("separation", 10)
 
 		var hap_btn := Button.new()
 		hap_btn.text = "触觉震动：开" if AudioManager.haptics_enabled else "触觉震动：关"
-		hap_btn.custom_minimum_size = Vector2(146.0, 46.0)
+		hap_btn.custom_minimum_size = Vector2(142.0, 44.0)
 		_style_button(hap_btn, COLOR_PAPER_HEAD, COLOR_INK, 12, 15)
 		hap_btn.pressed.connect(func():
 			AudioManager.haptics_enabled = not AudioManager.haptics_enabled
@@ -1039,7 +1209,7 @@ func _render_modal_body() -> void:
 
 		var save_btn := Button.new()
 		save_btn.text = "立即保存存档"
-		save_btn.custom_minimum_size = Vector2(142.0, 46.0)
+		save_btn.custom_minimum_size = Vector2(138.0, 44.0)
 		_style_button(save_btn, COLOR_JADE, Color.WHITE, 12, 15)
 		save_btn.pressed.connect(func(): GameManager.save_game(); AudioManager.play("click"); _show_toast("桃源进度已安全双备份保存！"))
 		act.add_child(save_btn)
@@ -1047,7 +1217,7 @@ func _render_modal_body() -> void:
 		if not _confirm_reset_armed:
 			var reset_btn := Button.new()
 			reset_btn.text = "重开新存档"
-			reset_btn.custom_minimum_size = Vector2(130.0, 46.0)
+			reset_btn.custom_minimum_size = Vector2(126.0, 44.0)
 			_style_button(reset_btn, Color("#FAE5E1"), COLOR_VERMILION, 12, 15)
 			reset_btn.pressed.connect(func():
 				AudioManager.play("click")
@@ -1058,7 +1228,7 @@ func _render_modal_body() -> void:
 		else:
 			var ok_reset := Button.new()
 			ok_reset.text = "确认清空并重开"
-			ok_reset.custom_minimum_size = Vector2(150.0, 46.0)
+			ok_reset.custom_minimum_size = Vector2(150.0, 44.0)
 			_style_button(ok_reset, COLOR_VERMILION, Color.WHITE, 12, 15)
 			ok_reset.pressed.connect(func():
 				GameManager.reset_game()
@@ -1067,7 +1237,7 @@ func _render_modal_body() -> void:
 			act.add_child(ok_reset)
 			var cancel_reset := Button.new()
 			cancel_reset.text = "取消"
-			cancel_reset.custom_minimum_size = Vector2(74.0, 46.0)
+			cancel_reset.custom_minimum_size = Vector2(72.0, 44.0)
 			_style_button(cancel_reset, COLOR_PAPER_SOLID, COLOR_INK, 12, 15)
 			cancel_reset.pressed.connect(func():
 				_confirm_reset_armed = false

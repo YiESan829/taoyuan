@@ -33,6 +33,11 @@ var goals: Array[Dictionary] = []
 var guest: Dictionary = {}
 var guest_cooldown: float = 12.0
 var radish_state: Dictionary = {}
+var weather: String = "sunny"
+var weather_timer: float = 75.0
+var helper_timer: float = 28.0
+var discovered: Dictionary = {}
+var claimed_almanac: Dictionary = {}
 
 static func create_initial(seed_val: int = 884217) -> GameState:
 	var s := GameState.new()
@@ -43,6 +48,9 @@ static func create_initial(seed_val: int = 884217) -> GameState:
 	s.time_of_day = 0.24
 	s.day_count = 1
 	s.elapsed_sec = 0.0
+	s.weather = "sunny"
+	s.weather_timer = 75.0
+	s.helper_timer = 28.0
 	s.last_saved_unix = Time.get_unix_time_from_system()
 	s.inventory = {"wheat": 4, "cabbage": 2, "radish_veg": 2, "tomato": 2}
 	s.decorations = [
@@ -84,6 +92,7 @@ static func create_initial(seed_val: int = 884217) -> GameState:
 		s.orders.append(s._create_order())
 	s._ensure_goals()
 	s.guest = s._create_guest()
+	s._sync_discovered_from_state(true)
 	return s
 
 func has_radish(radish_id: String) -> bool:
@@ -92,10 +101,60 @@ func has_radish(radish_id: String) -> bool:
 func get_crop_speed_multiplier() -> float:
 	return 1.10 if has_radish("gengtian") else 1.0
 
+func _mark_discovered(almanac_key: String) -> void:
+	if almanac_key != "":
+		discovered[almanac_key] = true
+
+func _mark_item_discovered(item_id: String) -> void:
+	if GameData.CROPS.has(item_id):
+		_mark_discovered("crop:" + item_id)
+	elif GameData.RECIPES.has(item_id):
+		_mark_discovered("dish:" + item_id)
+	else:
+		for wid in GameData.WORKSHOP_ORDER:
+			if String(GameData.WORKSHOPS[wid]["product_id"]) == item_id:
+				_mark_discovered("craft:" + item_id)
+				return
+
+func _sync_discovered_from_state(auto_claim_starter: bool = false) -> void:
+	for k in inventory.keys():
+		if int(inventory[k]) > 0:
+			_mark_item_discovered(String(k))
+	for d in decorations:
+		_mark_discovered("deco:" + String(d["type"]))
+	for rid in radish_state.keys():
+		_mark_discovered("radish:" + String(rid))
+	if auto_claim_starter:
+		for k in discovered.keys():
+			claimed_almanac[k] = true
+
+func get_almanac_discovered_count() -> int:
+	return discovered.size()
+
+func get_unclaimed_almanac_count() -> int:
+	var n: int = 0
+	for k in discovered.keys():
+		if not claimed_almanac.has(k):
+			n += 1
+	return n
+
+func claim_almanac_reward(almanac_key: String) -> Dictionary:
+	if not discovered.has(almanac_key):
+		return {"ok": false, "reason": "not_discovered"}
+	if claimed_almanac.has(almanac_key):
+		return {"ok": false, "reason": "already_claimed"}
+	claimed_almanac[almanac_key] = true
+	var gift_coins: int = 20
+	var gift_xp: int = 10
+	coins += gift_coins
+	var lups: Array[Dictionary] = add_xp(gift_xp)
+	return {"ok": true, "coins": gift_coins, "xp": gift_xp, "level_ups": lups}
+
 func add_item(item_id: String, count: int) -> void:
 	if count <= 0:
 		return
 	inventory[item_id] = int(inventory.get(item_id, 0)) + count
+	_mark_item_discovered(item_id)
 
 func has_items(reqs: Dictionary) -> bool:
 	for k in reqs.keys():
@@ -148,6 +207,7 @@ func sync_radish_unlocks() -> Array[Dictionary]:
 		var rid: String = r["id"]
 		if not radish_state.has(rid):
 			radish_state[rid] = {"affection": 1, "last_pet_at": -99.0}
+			_mark_discovered("radish:" + rid)
 			newly.append(r)
 	return newly
 
@@ -439,6 +499,18 @@ func start_workshop_job(workshop_id: String) -> Dictionary:
 	q.append({"elapsed": 0.0, "duration": float(def["duration"])})
 	return {"ok": true, "queue_length": q.size()}
 
+func fill_workshop_queue(workshop_id: String) -> Dictionary:
+	var added: int = 0
+	while true:
+		var r := start_workshop_job(workshop_id)
+		if bool(r["ok"]):
+			added += 1
+		else:
+			break
+	if added <= 0:
+		return {"ok": false, "added": 0}
+	return {"ok": true, "added": added}
+
 func collect_workshop_job(workshop_id: String) -> Dictionary:
 	if not GameData.WORKSHOPS.has(workshop_id) or not workshops.has(workshop_id):
 		return {"ok": false, "reason": "invalid_target"}
@@ -560,6 +632,7 @@ func place_decoration(deco_type: String, col: int, row: int) -> Dictionary:
 	dec_seq += 1
 	var dec: Dictionary = {"id": "dec_%d" % dec_seq, "type": deco_type, "col": col, "row": row}
 	decorations.append(dec)
+	_mark_discovered("deco:" + deco_type)
 	var new_rads: Array[Dictionary] = sync_radish_unlocks()
 	var lups: Array[Dictionary] = add_xp(10)
 	return {
@@ -618,7 +691,10 @@ func interact_radish(radish_id: String) -> Dictionary:
 
 func tick(dt_sec: float) -> Dictionary:
 	if dt_sec <= 0.0:
-		return {"crops_matured": 0, "jobs_finished": 0, "guest_arrived": false}
+		return {
+			"crops_matured": 0, "jobs_finished": 0, "guest_arrived": false,
+			"weather_changed": "", "radish_helped_plot": -1, "radish_helper_id": ""
+		}
 	var dt: float = minf(dt_sec, GameData.MAX_OFFLINE_SECONDS)
 	elapsed_sec += dt
 
@@ -626,6 +702,40 @@ func tick(dt_sec: float) -> Dictionary:
 	time_of_day = fmod(time_of_day + dt / GameData.DAY_LENGTH_SECONDS, 1.0)
 	if time_of_day < prev_t:
 		day_count += 1
+
+	# Cozy weather cycle: sunny -> rain (auto-waters plots) -> blossom
+	var weather_changed: String = ""
+	weather_timer -= dt
+	if weather_timer <= 0.0:
+		var candidates: Array[String] = []
+		for w in GameData.WEATHER_ORDER:
+			if w != weather:
+				candidates.append(w)
+		weather = String(_pick_one(candidates))
+		weather_timer = float(GameData.WEATHERS[weather]["duration"])
+		weather_changed = weather
+
+	# Mountain rain gently waters every growing dry plot automatically!
+	if weather == "rain":
+		for p in plots:
+			if bool(p["unlocked"]) and String(p["crop_id"]) != "" and float(p["progress"]) < 1.0 and not bool(p["watered"]):
+				p["watered"] = true
+
+	# Helpful Radish Spirit occasionally waters a dry plot on its own
+	var radish_helped_plot: int = -1
+	var radish_helper_id: String = ""
+	if has_radish("gengtian") and dt <= 10.0:
+		helper_timer -= dt
+		if helper_timer <= 0.0:
+			helper_timer = 35.0
+			for i in range(plots.size()):
+				var p: Dictionary = plots[i]
+				if bool(p["unlocked"]) and String(p["crop_id"]) != "" and float(p["progress"]) < 1.0 and not bool(p["watered"]):
+					p["watered"] = true
+					p["progress"] = minf(1.0, float(p["progress"]) + 0.10)
+					radish_helped_plot = i
+					radish_helper_id = "gengtian"
+					break
 
 	var crops_matured: int = 0
 	var radish_crop_mult: float = get_crop_speed_multiplier()
@@ -670,7 +780,14 @@ func tick(dt_sec: float) -> Dictionary:
 			guest_cooldown = 30.0
 			guest_arrived = not guest.is_empty()
 
-	return {"crops_matured": crops_matured, "jobs_finished": jobs_finished, "guest_arrived": guest_arrived}
+	return {
+		"crops_matured": crops_matured,
+		"jobs_finished": jobs_finished,
+		"guest_arrived": guest_arrived,
+		"weather_changed": weather_changed,
+		"radish_helped_plot": radish_helped_plot,
+		"radish_helper_id": radish_helper_id
+	}
 
 func get_shichen_label() -> String:
 	var names: Array[String] = [
@@ -695,6 +812,9 @@ func to_json_string() -> String:
 		"day_count": day_count,
 		"elapsed_sec": elapsed_sec,
 		"last_saved_unix": last_saved_unix,
+		"weather": weather,
+		"weather_timer": weather_timer,
+		"helper_timer": helper_timer,
 		"stats": stats,
 		"inventory": inventory,
 		"plots": plots,
@@ -704,9 +824,27 @@ func to_json_string() -> String:
 		"goals": goals,
 		"guest": guest,
 		"guest_cooldown": guest_cooldown,
-		"radish_state": radish_state
+		"radish_state": radish_state,
+		"discovered": discovered,
+		"claimed_almanac": claimed_almanac
 	}
 	return JSON.stringify(payload)
+
+func export_save_code() -> String:
+	return "TY1:" + Marshalls.utf8_to_base64(to_json_string())
+
+static func import_save_code(code: String) -> Dictionary:
+	var trimmed := code.strip_edges()
+	if not trimmed.begins_with("TY1:"):
+		return {"ok": false, "reason": "invalid_prefix"}
+	var b64 := trimmed.substr(4)
+	var json_str := Marshalls.base64_to_utf8(b64)
+	if json_str == "":
+		return {"ok": false, "reason": "invalid_base64"}
+	var loaded := from_json_string(json_str)
+	if not bool(loaded["recovered"]):
+		return {"ok": false, "reason": "invalid_payload"}
+	return {"ok": true, "state": loaded["state"], "offline_sec": loaded["offline_sec"]}
 
 static func from_json_string(json_str: String, now_unix: float = -1.0) -> Dictionary:
 	var parsed: Variant = JSON.parse_string(json_str)
@@ -727,6 +865,10 @@ static func from_json_string(json_str: String, now_unix: float = -1.0) -> Dictio
 	s.day_count = int(d.get("day_count", s.day_count))
 	s.elapsed_sec = float(d.get("elapsed_sec", s.elapsed_sec))
 	s.last_saved_unix = float(d.get("last_saved_unix", 0.0))
+	var w_val := String(d.get("weather", "sunny"))
+	s.weather = w_val if GameData.WEATHERS.has(w_val) else "sunny"
+	s.weather_timer = float(d.get("weather_timer", 75.0))
+	s.helper_timer = float(d.get("helper_timer", 28.0))
 	if typeof(d.get("stats")) == TYPE_DICTIONARY:
 		for k in d["stats"].keys():
 			s.stats[k] = d["stats"][k]
@@ -759,6 +901,12 @@ static func from_json_string(json_str: String, now_unix: float = -1.0) -> Dictio
 	if typeof(d.get("radish_state")) == TYPE_DICTIONARY:
 		s.radish_state = d["radish_state"]
 	s.sync_radish_unlocks()
+
+	if typeof(d.get("discovered")) == TYPE_DICTIONARY:
+		s.discovered = d["discovered"]
+	if typeof(d.get("claimed_almanac")) == TYPE_DICTIONARY:
+		s.claimed_almanac = d["claimed_almanac"]
+	s._sync_discovered_from_state(false)
 
 	var now: float = now_unix if now_unix >= 0.0 else Time.get_unix_time_from_system()
 	var offline: float = 0.0

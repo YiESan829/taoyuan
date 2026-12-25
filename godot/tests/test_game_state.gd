@@ -21,6 +21,7 @@ func _init() -> void:
 	test_move_decoration_and_radish_perks()
 	test_goals_and_serialization()
 	test_expanded_veggies_dishes_and_assets()
+	test_v13_updater_almanac_weather_and_save_code()
 
 	print("Godot 4.8 Headless Engine Tests: %d passed, %d failed" % [passed, failures])
 	quit(0 if failures == 0 else 1)
@@ -164,3 +165,71 @@ func test_expanded_veggies_dishes_and_assets() -> void:
 	s.inventory = {"tofu": 1, "eggplant": 1, "cabbage": 1, "tomato": 1, "chili": 1}
 	assert_true(bool(s.cook_dish("feast_hotpot")["ok"]), "cook feast hotpot")
 	assert_true(int(s.inventory.get("feast_hotpot", 0)) >= 1, "feast hotpot added to inventory")
+
+func test_v13_updater_almanac_weather_and_save_code() -> void:
+	# 1. UpdateManager payload parser (pure logic)
+	var up_script := load("res://scripts/autoload/update_manager.gd")
+	var newer: Dictionary = up_script.parse_update_payload(
+		'{"version_code": 9, "version_name": "2.0.0", "apk_url": "https://example.com/a.apk", "notes": "hello"}',
+		GameData.APP_VERSION_CODE
+	)
+	assert_true(bool(newer["ok"]) and bool(newer["has_update"]), "detects newer version_code")
+	assert_eq(String(newer["version_name"]), "2.0.0", "parses version_name")
+
+	var same: Dictionary = up_script.parse_update_payload(
+		'{"version_code": %d, "version_name": "%s"}' % [GameData.APP_VERSION_CODE, GameData.APP_VERSION_NAME],
+		GameData.APP_VERSION_CODE
+	)
+	assert_true(bool(same["ok"]) and not bool(same["has_update"]), "same version_code reports no update")
+	var bad: Dictionary = up_script.parse_update_payload("not json", GameData.APP_VERSION_CODE)
+	assert_true(not bool(bad["ok"]), "rejects malformed update json")
+
+	# 2. Almanac discovery & claiming
+	var entries := GameData.get_all_almanac_entries()
+	assert_eq(entries.size(), 38, "38 total almanac entries (10+4+12+6+6)")
+	var s := GameState.create_initial(303)
+	assert_eq(s.get_unclaimed_almanac_count(), 0, "starter items pre-claimed")
+	s.cook_dish("radish_soup")
+	assert_true(s.discovered.has("dish:radish_soup"), "cooking new dish discovers almanac entry")
+	assert_eq(s.get_unclaimed_almanac_count(), 1, "1 unclaimed almanac reward")
+	var coins_b := s.coins
+	assert_true(bool(s.claim_almanac_reward("dish:radish_soup")["ok"]), "claim almanac reward")
+	assert_eq(s.coins, coins_b + 20, "almanac reward grants 20 coins")
+	assert_true(not bool(s.claim_almanac_reward("dish:radish_soup")["ok"]), "cannot double-claim almanac")
+
+	# 3. Weather rain auto-watering
+	s.plant_plot(3, "tomato")
+	assert_true(not bool(s.plots[3]["watered"]), "fresh plot starts dry")
+	s.weather = "rain"
+	s.weather_timer = 30.0
+	s.tick(1.0)
+	assert_true(bool(s.plots[3]["watered"]), "rain automatically waters dry planted plots")
+
+	# 4. Radish helper auto-watering
+	s.weather = "sunny"
+	s.plant_plot(4, "wheat")
+	s.helper_timer = 0.5
+	var ht := s.tick(1.0)
+	assert_eq(int(ht["radish_helped_plot"]), 4, "radish helper auto-waters dry plot 4")
+	assert_true(bool(s.plots[4]["watered"]), "plot 4 watered by radish helper")
+
+	# 5. Workshop batch fill
+	s.inventory["wheat"] = 6
+	var fill := s.fill_workshop_queue("mill")
+	assert_true(bool(fill["ok"]) and int(fill["added"]) == 3, "fill_workshop_queue queues all 3 slots")
+
+	# 6. Portable TY1 save code round-trip
+	s.coins = 777
+	var code := s.export_save_code()
+	assert_true(code.begins_with("TY1:"), "save code starts with TY1:")
+	var imp := GameState.import_save_code(code)
+	assert_true(bool(imp["ok"]), "valid save code imports cleanly")
+	var restored: GameState = imp["state"]
+	assert_eq(restored.coins, 777, "restored coins match")
+	assert_true(restored.discovered.has("dish:radish_soup"), "restored almanac discovery preserved")
+	assert_true(not bool(GameState.import_save_code("BAD:123")["ok"]), "rejects bad save code prefix")
+
+	# 7. Version constants stay synced with export_presets.cfg
+	var cfg_text := FileAccess.get_file_as_string("res://export_presets.cfg")
+	assert_true(cfg_text.contains("version/code=%d" % GameData.APP_VERSION_CODE), "export_presets version/code matches GameData")
+	assert_true(cfg_text.contains('version/name="%s"' % GameData.APP_VERSION_NAME), "export_presets version/name matches GameData")

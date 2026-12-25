@@ -42,6 +42,18 @@ func _process(delta: float) -> void:
 		state_changed.emit()
 	if int(res["crops_matured"]) > 0:
 		state_changed.emit()
+	var wchg: String = String(res.get("weather_changed", ""))
+	if wchg != "" and GameData.WEATHERS.has(wchg):
+		var wdef: Dictionary = GameData.WEATHERS[wchg]
+		toast.emit("山间天气转为「%s」：%s" % [wdef["name"], wdef["desc"]])
+		state_changed.emit()
+	var helped_idx: int = int(res.get("radish_helped_plot", -1))
+	if helped_idx >= 0:
+		var hid: String = String(res.get("radish_helper_id", "gengtian"))
+		radish_spoke.emit(hid, "耕田萝：我顺手帮梯田浇了山泉水萝卜~")
+		plot_feedback.emit(helped_idx, "萝卜帮忙浇水!", Color("#9FE8F5"), "water")
+		state_changed.emit()
+		_dirty = true
 
 	_save_timer += delta
 	if _save_timer >= 5.0 or (_dirty and _save_timer >= 1.5):
@@ -358,3 +370,44 @@ func do_sell_item(item_id: String, qty: int) -> void:
 		toast.emit("售出获得 +%d 文铜钱" % int(res["coins"]))
 		_dirty = true
 		state_changed.emit()
+
+func do_fill_workshop(wid: String) -> void:
+	var res := state.fill_workshop_queue(wid)
+	if bool(res["ok"]):
+		AudioManager.play("plant")
+		AudioManager.haptic(18)
+		toast.emit("已一键排入 %d 份加工工单！" % int(res["added"]))
+		_dirty = true
+		state_changed.emit()
+
+func do_claim_almanac(almanac_key: String) -> void:
+	var res := state.claim_almanac_reward(almanac_key)
+	if bool(res["ok"]):
+		AudioManager.play("coin")
+		AudioManager.haptic(22)
+		toast.emit("图鉴首发现赏金：+%d文 铜钱 · +%d 经验！" % [int(res["coins"]), int(res["xp"])])
+		_handle_level_ups(res["level_ups"])
+		_dirty = true
+		state_changed.emit()
+
+func copy_save_code_to_clipboard() -> void:
+	save_game()
+	var code := state.export_save_code()
+	DisplayServer.clipboard_set(code)
+	AudioManager.play("click")
+	toast.emit("存档码已复制到剪贴板，可粘贴保存或跨手机恢复！")
+
+func import_save_code_from_clipboard() -> bool:
+	var clip := DisplayServer.clipboard_get()
+	var res := GameState.import_save_code(clip)
+	if bool(res["ok"]):
+		state = res["state"]
+		set_decorate_mode(false)
+		save_game()
+		AudioManager.play("level_up")
+		AudioManager.haptic(30)
+		state_changed.emit()
+		toast.emit("存档码导入成功！欢迎回到你的萝萝山~")
+		return true
+	toast.emit("剪贴板里没有有效的桃源存档码（需以 TY1: 开头）")
+	return false
