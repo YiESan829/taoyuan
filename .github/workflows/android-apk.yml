@@ -54,14 +54,21 @@ jobs:
           /tmp/godot-cache/godot --headless --path godot --quit-after 5
 
       - name: Configure Android SDK 36, signing keystore & export Release APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.1.0" "platforms;android-36" > /dev/null
           mkdir -p "$HOME/.android" "$HOME/.config/godot" build
-          keytool -genkeypair -v \
-            -keystore "$HOME/.android/taoyuan-release.keystore" \
-            -storepass taoyuanpass -alias taoyuankey -keypass taoyuanpass \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Taoyuan Personal,O=Taoyuan,C=CN"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/taoyuan-release.keystore"
+            echo "Loaded persistent Android release keystore from repository secret."
+          else
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/taoyuan-release.keystore" \
+              -storepass taoyuanpass -alias taoyuankey -keypass taoyuanpass \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Taoyuan Personal,O=Taoyuan,C=CN"
+          fi
 
           cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -85,11 +92,30 @@ jobs:
           "${ANDROID_HOME}/build-tools/36.1.0/apksigner" verify --verbose build/taoyuan-android.apk
           ls -lh build/taoyuan-android.apk
 
-      - name: Upload Android APK artifact
+          VERSION_CODE=$(grep -E '^version/code=' godot/export_presets.cfg | head -n1 | cut -d'=' -f2 | tr -d '[:space:]')
+          VERSION_NAME=$(grep -E '^version/name=' godot/export_presets.cfg | head -n1 | cut -d'=' -f2 | tr -d '"[:space:]')
+          python3 - "$VERSION_CODE" "$VERSION_NAME" <<'PYEOF'
+          import json, sys
+          code = int(sys.argv[1])
+          name = sys.argv[2]
+          payload = {
+              "version_code": code,
+              "version_name": name,
+              "apk_url": "https://github.com/YiESan829/taoyuan/releases/latest/download/taoyuan-android.apk",
+              "notes": f"v{name}：新增应用内一键检查更新、永久固定签名（覆盖安装自动保留存档）、TY1 存档码备份/恢复、38 项手绘桃源图鉴、山间晴雨花风天气循环与耕田萝自动浇水。"
+          }
+          with open("build/version.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, ensure_ascii=False, indent=2)
+          print("Generated build/version.json:", json.dumps(payload, ensure_ascii=False))
+          PYEOF
+
+      - name: Upload Android APK & version metadata artifact
         uses: actions/upload-artifact@v4
         with:
           name: taoyuan-android-apk
-          path: build/taoyuan-android.apk
+          path: |
+            build/taoyuan-android.apk
+            build/version.json
           retention-days: 30
 
       - name: Publish latest direct-download APK Release
@@ -97,11 +123,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          VERSION_NAME=$(grep -E '^version/name=' godot/export_presets.cfg | head -n1 | cut -d'=' -f2 | tr -d '"[:space:]')
+          TITLE="桃源深处有人家 · 安卓最新版 v${VERSION_NAME} (Godot 4.8 Release)"
+          NOTES="Godot 4.8-stable 精简离线安卓 Release 安装包（arm64-v8a，内置霞鹜文楷字体、10 种手绘蔬菜、12 道水彩农家菜、38 项桃源图鉴、山间天气循环、古筝背景乐、应用内一键更新与 TY1 存档码备份）。已启用永久固定签名密钥，后续更新直接覆盖安装并自动保留存档。"
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest build/taoyuan-android.apk --clobber
+            gh release upload latest build/taoyuan-android.apk build/version.json --clobber
+            gh release edit latest --title "$TITLE" --notes "$NOTES" --latest
           else
-            gh release create latest build/taoyuan-android.apk \
-              --title "桃源深处有人家 · 安卓最新版 v1.1 (Godot 4.8 Release)" \
-              --notes "Godot 4.8-stable 精简优化版离线安卓 Release 安装包（arm64-v8a，内置霞鹜文楷字体、全手绘水彩农田与小萝卜人、古筝循环背景乐与双指触控优化）。直接下载 taoyuan-android.apk 安装即可离线游玩。" \
+            gh release create latest build/taoyuan-android.apk build/version.json \
+              --title "$TITLE" \
+              --notes "$NOTES" \
               --latest
           fi

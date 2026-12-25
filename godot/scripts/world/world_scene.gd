@@ -31,6 +31,8 @@ var _fx_layer: Node2D
 var _guest_node: Node2D
 var _guest_sprite: Sprite2D
 var _kitchen_window_glow: Sprite2D
+var _petals: GPUParticles2D
+var _rain: GPUParticles2D
 var _fireflies: GPUParticles2D
 var _clouds: Array[Sprite2D] = []
 var _star_points: Array[Vector2] = []
@@ -200,12 +202,13 @@ func _build_scene_layers() -> void:
 	_setup_particles()
 
 func _setup_particles() -> void:
-	var petals := GPUParticles2D.new()
-	petals.position = Vector2(WORLD_W * 0.55, -20.0)
-	petals.amount = 38
-	petals.lifetime = 12.0
-	petals.preprocess = 6.0
-	petals.texture = load("res://assets/sprites/petal.png")
+	_petals = GPUParticles2D.new()
+	_petals.position = Vector2(WORLD_W * 0.55, -20.0)
+	_petals.amount = 88
+	_petals.amount_ratio = 0.42
+	_petals.lifetime = 12.0
+	_petals.preprocess = 6.0
+	_petals.texture = load("res://assets/sprites/petal.png")
 	var pmat := ParticleProcessMaterial.new()
 	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pmat.emission_box_extents = Vector3(WORLD_W * 0.65, 20.0, 1.0)
@@ -218,8 +221,33 @@ func _setup_particles() -> void:
 	pmat.angular_velocity_max = 90.0
 	pmat.scale_min = 0.35
 	pmat.scale_max = 0.72
-	petals.process_material = pmat
-	_fx_layer.add_child(petals)
+	_petals.process_material = pmat
+	_fx_layer.add_child(_petals)
+
+	# Slanted mountain raindrop emitter for 'rain' weather
+	var rain_img := Image.create(4, 24, false, Image.FORMAT_RGBA8)
+	for ry in range(24):
+		var alpha: float = sin(float(ry) / 23.0 * PI) * 0.65
+		rain_img.set_pixel(1, ry, Color(0.84, 0.94, 0.98, alpha))
+		rain_img.set_pixel(2, ry, Color(0.92, 0.98, 1.0, alpha * 0.85))
+	_rain = GPUParticles2D.new()
+	_rain.position = Vector2(WORLD_W * 0.55, -30.0)
+	_rain.amount = 140
+	_rain.lifetime = 1.6
+	_rain.texture = ImageTexture.create_from_image(rain_img)
+	var rmat := ParticleProcessMaterial.new()
+	rmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	rmat.emission_box_extents = Vector3(WORLD_W * 0.65, 20.0, 1.0)
+	rmat.direction = Vector3(-0.22, 1.0, 0.0)
+	rmat.spread = 3.0
+	rmat.initial_velocity_min = 520.0
+	rmat.initial_velocity_max = 680.0
+	rmat.gravity = Vector3(-30.0, 180.0, 0.0)
+	rmat.angle_min = 11.0
+	rmat.angle_max = 14.0
+	_rain.process_material = rmat
+	_rain.emitting = false
+	_fx_layer.add_child(_rain)
 
 	var smoke := GPUParticles2D.new()
 	smoke.position = Vector2(310.0, 224.0)
@@ -455,9 +483,16 @@ func _process(delta: float) -> void:
 		night_amt = 0.75
 		tint = Color(0.66, 0.73, 0.89)
 
+	var w_id: String = GameManager.state.weather
+	if w_id == "rain":
+		tint = tint.lerp(Color(0.84, 0.90, 0.94), 0.34)
 	_night_amount = night_amt
 	_day_modulate.color = tint
-	_fireflies.emitting = night_amt > 0.35
+	_fireflies.emitting = night_amt > 0.35 and w_id != "rain"
+	if _rain != null:
+		_rain.emitting = (w_id == "rain")
+	if _petals != null:
+		_petals.amount_ratio = 1.0 if w_id == "blossom" else (0.18 if w_id == "rain" else 0.42)
 	if _kitchen_window_glow != null:
 		_kitchen_window_glow.modulate.a = clampf((night_amt - 0.12) * 1.15, 0.0, 0.82)
 	for glow in _deco_glows:

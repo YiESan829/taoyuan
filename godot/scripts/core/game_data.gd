@@ -1,13 +1,25 @@
 class_name GameData
 extends RefCounted
 
-const SAVE_VERSION: int = 2
+const SAVE_VERSION: int = 3
+const APP_VERSION_CODE: int = 4
+const APP_VERSION_NAME: String = "1.3.0"
+const UPDATE_METADATA_URL: String = "https://github.com/YiESan829/taoyuan/releases/latest/download/version.json"
+const UPDATE_FALLBACK_APK_URL: String = "https://github.com/YiESan829/taoyuan/releases/latest/download/taoyuan-android.apk"
+
 const MAX_OFFLINE_SECONDS: float = 4.0 * 3600.0
 const WORKSHOP_MAX_QUEUE: int = 3
 const WATER_SPEED_MULTIPLIER: float = 1.65
 const DAY_LENGTH_SECONDS: float = 240.0
 const COURTYARD_COLS: int = 6
 const COURTYARD_ROWS: int = 4
+
+const WEATHER_ORDER: Array[String] = ["sunny", "rain", "blossom"]
+const WEATHERS: Dictionary = {
+	"sunny": {"id": "sunny", "name": "晴空微风", "short": "晴", "duration": 95.0, "desc": "风和日丽，云卷云舒"},
+	"rain": {"id": "rain", "name": "山间细雨", "short": "细雨", "duration": 45.0, "desc": "润物无声，自动浇灌全部梯田"},
+	"blossom": {"id": "blossom", "name": "十里花风", "short": "花风", "duration": 55.0, "desc": "春风拂过，漫天桃花瓣纷飞"}
+}
 
 const CROP_ORDER: Array[String] = [
 	"wheat", "radish_veg", "cabbage", "tomato",
@@ -347,3 +359,21 @@ static func get_radish_def(radish_id: String) -> Dictionary:
 		if r["id"] == radish_id:
 			return r
 	return {}
+
+static func get_all_almanac_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for cid in CROP_ORDER:
+		var c: Dictionary = CROPS[cid]
+		entries.append({"key": "crop:" + cid, "category": "作物", "name": c["name"], "sprite": c["sprite"], "desc": c["desc"]})
+	for wid in WORKSHOP_ORDER:
+		var w: Dictionary = WORKSHOPS[wid]
+		entries.append({"key": "craft:" + String(w["product_id"]), "category": "工坊", "name": w["product_name"], "sprite": w["product_sprite"], "desc": w["desc"]})
+	for rid in RECIPE_ORDER:
+		var r: Dictionary = RECIPES[rid]
+		entries.append({"key": "dish:" + rid, "category": "佳肴", "name": r["name"], "sprite": r["sprite"], "desc": r["desc"]})
+	for did in DECORATION_ORDER:
+		var d: Dictionary = DECORATIONS[did]
+		entries.append({"key": "deco:" + did, "category": "庭院", "name": d["name"], "sprite": d["sprite"], "desc": d["desc"]})
+	for rad in RADISHES:
+		entries.append({"key": "radish:" + String(rad["id"]), "category": "萝萝", "name": rad["name"], "sprite": rad["sprite"], "desc": rad["title"] + " · " + rad["perk"]})
+	return entries
