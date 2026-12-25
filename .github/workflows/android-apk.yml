@@ -89,7 +89,21 @@ jobs:
           EOF
 
           /tmp/godot-cache/godot --headless --path godot --export-release "Android" "../build/taoyuan-android.apk"
+          python3 scripts/fix_android_manifest.py build/taoyuan-android.apk
+          "${ANDROID_HOME}/build-tools/36.1.0/zipalign" -f -P 16 4 build/taoyuan-android.apk build/taoyuan-android-aligned.apk
+          "${ANDROID_HOME}/build-tools/36.1.0/apksigner" sign \
+            --ks "$HOME/.android/taoyuan-release.keystore" \
+            --ks-key-alias taoyuankey \
+            --ks-pass pass:taoyuanpass \
+            --key-pass pass:taoyuanpass \
+            --out build/taoyuan-android.apk \
+            build/taoyuan-android-aligned.apk
+          rm -f build/taoyuan-android-aligned.apk build/taoyuan-android.apk.idsig
+
+          "${ANDROID_HOME}/build-tools/36.1.0/zipalign" -c -P 16 4 build/taoyuan-android.apk
           "${ANDROID_HOME}/build-tools/36.1.0/apksigner" verify --verbose build/taoyuan-android.apk
+          "${ANDROID_HOME}/build-tools/36.1.0/aapt2" dump xmltree build/taoyuan-android.apk --file AndroidManifest.xml | grep -A 4 "E: provider"
+          python3 scripts/fix_android_manifest.py build/taoyuan-android.apk
           ls -lh build/taoyuan-android.apk
 
           VERSION_CODE=$(grep -E '^version/code=' godot/export_presets.cfg | head -n1 | cut -d'=' -f2 | tr -d '[:space:]')
@@ -102,7 +116,7 @@ jobs:
               "version_code": code,
               "version_name": name,
               "apk_url": "https://github.com/YiESan829/taoyuan/releases/latest/download/taoyuan-android.apk",
-              "notes": f"v{name}：新增应用内一键检查更新、永久固定签名（覆盖安装自动保留存档）、TY1 存档码备份/恢复、38 项手绘桃源图鉴、山间晴雨花风天气循环与耕田萝自动浇水。"
+              "notes": f"v{name}：修复 Godot 4.8 安卓导出 Manifest 重复 provider authorities 导致无法安装的问题；包含应用内一键检查更新、永久固定签名、TY1 存档码备份、38 项桃源图鉴与山间天气循环。"
           }
           with open("build/version.json", "w", encoding="utf-8") as f:
               json.dump(payload, f, ensure_ascii=False, indent=2)
