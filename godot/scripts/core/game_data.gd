@@ -2,8 +2,8 @@ class_name GameData
 extends RefCounted
 
 const SAVE_VERSION: int = 3
-const APP_VERSION_CODE: int = 4
-const APP_VERSION_NAME: String = "1.3.0"
+const APP_VERSION_CODE: int = 5
+const APP_VERSION_NAME: String = "1.3.1"
 const UPDATE_METADATA_URL: String = "https://github.com/YiESan829/taoyuan/releases/latest/download/version.json"
 const UPDATE_FALLBACK_APK_URL: String = "https://github.com/YiESan829/taoyuan/releases/latest/download/taoyuan-android.apk"
 
