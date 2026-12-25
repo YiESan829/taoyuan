@@ -530,6 +530,30 @@ func _refresh_hud_numbers() -> void:
 		ord_ready += 1
 	_nav_orders_btn.text = "订单(%d)" % ord_ready if ord_ready > 0 else "订单"
 
+var _tex_cache: Dictionary = {}
+
+func _get_tex(path: String) -> Texture2D:
+	if path == "":
+		return null
+	if not _tex_cache.has(path):
+		_tex_cache[path] = load(path)
+	return _tex_cache[path]
+
+func _make_thumb(path: String, size_px: float = 58.0, dimmed: bool = false) -> PanelContainer:
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(size_px, size_px)
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.add_theme_stylebox_override("panel", _make_box_style(Color("#F8EED8"), Color(0.55, 0.42, 0.28, 0.40), 12, 4, 4))
+	var tr := TextureRect.new()
+	tr.texture = _get_tex(path)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2(size_px - 8.0, size_px - 8.0)
+	if dimmed:
+		tr.modulate = Color(0.35, 0.32, 0.28, 0.55)
+	frame.add_child(tr)
+	return frame
+
 func _rebuild_seed_bar() -> void:
 	for c in _seed_box.get_children():
 		c.queue_free()
@@ -538,8 +562,11 @@ func _rebuild_seed_bar() -> void:
 		var crop: Dictionary = GameData.CROPS[cid]
 		var locked: bool = st.level < int(crop["unlock_level"])
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(74.0, 50.0)
+		btn.custom_minimum_size = Vector2(96.0, 50.0)
 		btn.text = "%s\n%s" % [crop["name"], "Lv.%d" % int(crop["unlock_level"]) if locked else "%d文" % int(crop["seed_cost"])]
+		btn.icon = _get_tex(String(crop["sprite"]))
+		btn.expand_icon = true
+		btn.add_theme_constant_override("icon_max_width", 30)
 		var sel := GameManager.selected_seed == cid
 		_style_button(btn, Color("#D8EFE4") if sel else Color("#F3E8D0"), COLOR_JADE_DARK if sel else COLOR_INK, 12, 13)
 		btn.modulate.a = 0.55 if locked else 1.0
@@ -601,8 +628,11 @@ func _rebuild_deco_bar() -> void:
 		var locked: bool = st.level < int(def["unlock_level"])
 		var sel: bool = GameManager.selected_deco == did
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(138.0, 44.0)
+		btn.custom_minimum_size = Vector2(160.0, 44.0)
 		btn.text = "%s (%s)" % [def["name"], "Lv.%d" % int(def["unlock_level"]) if locked else "%d文 +%d" % [int(def["cost"]), int(def["comfort"])]]
+		btn.icon = _get_tex(String(def["sprite"]))
+		btn.expand_icon = true
+		btn.add_theme_constant_override("icon_max_width", 26)
 		_style_button(btn, COLOR_JADE if sel else COLOR_PAPER_SOLID, Color.WHITE if sel else COLOR_INK, 12, 14)
 		btn.modulate.a = 0.55 if locked else 1.0
 		btn.pressed.connect(func():
@@ -698,6 +728,7 @@ func _render_modal_body() -> void:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 12)
 			card.add_child(row)
+			row.add_child(_make_thumb(String(def["product_sprite"]), 60.0, not bool(ws["unlocked"])))
 
 			var left := VBoxContainer.new()
 			left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -749,7 +780,7 @@ func _render_modal_body() -> void:
 			_modal_content.add_child(card)
 
 	elif _current_modal == "kitchen":
-		_modal_title.text = "农家灶台"
+		_modal_title.text = "农家灶台 · 十二道风味"
 		_add_hint("柴火生烟，现炒现出锅！热菜可用来交付蒲公英订单或招待山门来访食客（掌勺萝在场时有 18% 概率多出 1 份）。")
 		var guest_dish: String = String(st.guest.get("dish_id", ""))
 		for rid in GameData.RECIPE_ORDER:
@@ -760,9 +791,11 @@ func _render_modal_body() -> void:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 12)
 			card.add_child(row)
+			row.add_child(_make_thumb(String(r["sprite"]), 68.0, locked))
 
 			var left := VBoxContainer.new()
 			left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(left)
 			var title := Label.new()
 			title.text = "%s%s  （已有 %d 份 · +%d经验）" % [r["name"], "  [食客想吃]" if wanted else "", int(st.inventory.get(rid, 0)), int(r["xp"])]
@@ -771,6 +804,7 @@ func _render_modal_body() -> void:
 			left.add_child(title)
 
 			var sub := Label.new()
+			sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			sub.text = "%s  |  %s" % [r["desc"], _format_reqs_text(r["inputs"])]
 			sub.add_theme_font_size_override("font_size", 14)
 			sub.add_theme_color_override("font_color", COLOR_MUTED)
@@ -778,7 +812,8 @@ func _render_modal_body() -> void:
 
 			var btn := Button.new()
 			btn.text = "Lv.%d解锁" % int(r["unlock_level"]) if locked else "生火下厨"
-			btn.custom_minimum_size = Vector2(114.0, 44.0)
+			btn.custom_minimum_size = Vector2(114.0, 46.0)
+			btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			btn.disabled = locked or not st.has_items(r["inputs"])
 			_style_button(btn, COLOR_JADE, Color.WHITE, 12, 15)
 			btn.pressed.connect(func(): GameManager.do_cook(rid))
@@ -800,8 +835,10 @@ func _render_modal_body() -> void:
 			var grow := HBoxContainer.new()
 			grow.add_theme_constant_override("separation", 12)
 			gcard.add_child(grow)
+			grow.add_child(_make_thumb(String(dish["sprite"]), 64.0, false))
 			var gleft := VBoxContainer.new()
 			gleft.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			gleft.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			grow.add_child(gleft)
 			var gt := Label.new()
 			gt.text = "山门食客 · %s（%s）· 停留 %d秒" % [g["villager_name"], g["villager_role"], maxi(1, ceili(float(g["remaining_time"])))]
@@ -809,6 +846,7 @@ func _render_modal_body() -> void:
 			gt.add_theme_color_override("font_color", COLOR_VERMILION)
 			gleft.add_child(gt)
 			var gs := Label.new()
+			gs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			gs.text = "想品尝 %s  |  %s  |  赏金 %d文 · %d经验" % [dish["name"], _format_reqs_text(greq), payout, int(g["reward_xp"])]
 			gs.add_theme_font_size_override("font_size", 14)
 			gs.add_theme_color_override("font_color", COLOR_INK)
@@ -816,6 +854,7 @@ func _render_modal_body() -> void:
 			var gbtn := Button.new()
 			gbtn.text = "端菜招待"
 			gbtn.custom_minimum_size = Vector2(114.0, 46.0)
+			gbtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			gbtn.disabled = not st.has_items(greq)
 			_style_button(gbtn, COLOR_GOLD, Color("#4D2D0E"), 12, 15)
 			gbtn.pressed.connect(func(): GameManager.do_serve_guest())
@@ -832,8 +871,16 @@ func _render_modal_body() -> void:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)
 			card.add_child(row)
+			var thumbs_box := HBoxContainer.new()
+			thumbs_box.add_theme_constant_override("separation", 4)
+			for req_k in ord["reqs"].keys():
+				var rmeta := GameData.get_item_meta(req_k)
+				if String(rmeta.get("sprite", "")) != "":
+					thumbs_box.add_child(_make_thumb(String(rmeta["sprite"]), 44.0, false))
+			row.add_child(thumbs_box)
 			var left := VBoxContainer.new()
 			left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(left)
 			var t := Label.new()
 			t.text = "%s（%s） · 赏金 %d文 · %d经验" % [ord["villager_name"], ord["villager_role"], payout, xp_show]
@@ -850,6 +897,7 @@ func _render_modal_body() -> void:
 			var rbtn := Button.new()
 			rbtn.text = "换单"
 			rbtn.custom_minimum_size = Vector2(72.0, 44.0)
+			rbtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			_style_button(rbtn, COLOR_PAPER_SOLID, COLOR_INK, 12, 15)
 			rbtn.pressed.connect(func(): GameManager.do_refresh_order(oid))
 			row.add_child(rbtn)
@@ -857,6 +905,7 @@ func _render_modal_body() -> void:
 			var fbtn := Button.new()
 			fbtn.text = "交付"
 			fbtn.custom_minimum_size = Vector2(88.0, 44.0)
+			fbtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			fbtn.disabled = not can_do
 			_style_button(fbtn, COLOR_JADE, Color.WHITE, 12, 15)
 			fbtn.pressed.connect(func(): GameManager.do_fulfill_order(oid))
@@ -893,23 +942,29 @@ func _render_modal_body() -> void:
 					var meta := GameData.get_item_meta(item_id)
 					var card := _make_item_card()
 					var row := HBoxContainer.new()
+					row.add_theme_constant_override("separation", 10)
 					card.add_child(row)
+					if String(meta.get("sprite", "")) != "":
+						row.add_child(_make_thumb(String(meta["sprite"]), 50.0, false))
 					var lbl := Label.new()
 					lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 					lbl.text = "%s  ×%d   （市价 %d 文/份）" % [meta["name"], count, int(meta["sell_price"])]
 					lbl.add_theme_font_size_override("font_size", 17)
 					lbl.add_theme_color_override("font_color", COLOR_INK)
 					row.add_child(lbl)
 					var b1 := Button.new()
 					b1.text = "卖1份"
-					b1.custom_minimum_size = Vector2(82.0, 40.0)
+					b1.custom_minimum_size = Vector2(82.0, 42.0)
+					b1.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 					_style_button(b1, COLOR_PAPER_SOLID, COLOR_INK, 12, 14)
 					b1.pressed.connect(func(): GameManager.do_sell_item(item_id, 1))
 					row.add_child(b1)
 					if count > 1:
 						var ba := Button.new()
 						ba.text = "全卖(%d文)" % (int(meta["sell_price"]) * count)
-						ba.custom_minimum_size = Vector2(118.0, 40.0)
+						ba.custom_minimum_size = Vector2(118.0, 42.0)
+						ba.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 						_style_button(ba, COLOR_GOLD, Color("#4D2D0E"), 12, 14)
 						ba.pressed.connect(func(): GameManager.do_sell_item(item_id, count))
 						row.add_child(ba)
@@ -921,9 +976,12 @@ func _render_modal_body() -> void:
 				var unlocked := st.radish_state.has(rid)
 				var card := _make_item_card(unlocked)
 				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 12)
 				card.add_child(row)
+				row.add_child(_make_thumb(String(r["sprite"]), 58.0, not unlocked))
 				var left := VBoxContainer.new()
 				left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				row.add_child(left)
 				var t := Label.new()
 				t.text = "%s · %s   [被动：%s]" % [r["name"], r["title"], r["perk"]]
@@ -940,6 +998,7 @@ func _render_modal_body() -> void:
 					var pbtn := Button.new()
 					pbtn.text = "摸摸头"
 					pbtn.custom_minimum_size = Vector2(96.0, 42.0)
+					pbtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 					_style_button(pbtn, COLOR_JADE, Color.WHITE, 12, 15)
 					pbtn.pressed.connect(func(): GameManager.tap_radish(rid))
 					row.add_child(pbtn)

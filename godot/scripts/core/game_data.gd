@@ -9,7 +9,11 @@ const DAY_LENGTH_SECONDS: float = 240.0
 const COURTYARD_COLS: int = 6
 const COURTYARD_ROWS: int = 4
 
-const CROP_ORDER: Array[String] = ["wheat", "cabbage", "rice", "soybean", "sugarcane", "peach"]
+const CROP_ORDER: Array[String] = [
+	"wheat", "radish_veg", "cabbage", "tomato",
+	"rice", "soybean", "eggplant",
+	"chili", "sugarcane", "peach"
+]
 const CROPS: Dictionary = {
 	"wheat": {
 		"id": "wheat", "name": "小麦", "icon": "麦", "grow_time": 12.0,
@@ -18,12 +22,26 @@ const CROPS: Dictionary = {
 		"color": Color("#E2B74B"), "stalk_color": Color("#8CA852"),
 		"desc": "金黄饱满，可磨成细腻面粉"
 	},
+	"radish_veg": {
+		"id": "radish_veg", "name": "白萝卜", "icon": "萝", "grow_time": 14.0,
+		"seed_cost": 3, "sell_price": 8, "yield_count": 2, "xp": 5, "unlock_level": 1,
+		"sprite": "res://assets/sprites/crop_radish_veg.png",
+		"color": Color("#F4EFE1"), "stalk_color": Color("#62A858"),
+		"desc": "水灵脆甜，萝萝山最地道的小萝卜"
+	},
 	"cabbage": {
 		"id": "cabbage", "name": "小白菜", "icon": "菜", "grow_time": 16.0,
 		"seed_cost": 4, "sell_price": 10, "yield_count": 2, "xp": 6, "unlock_level": 1,
 		"sprite": "res://assets/sprites/crop_cabbage.png",
 		"color": Color("#7BC06B"), "stalk_color": Color("#4E8C44"),
 		"desc": "水灵脆嫩，清炒腌渍皆相宜"
+	},
+	"tomato": {
+		"id": "tomato", "name": "红番茄", "icon": "茄", "grow_time": 20.0,
+		"seed_cost": 5, "sell_price": 13, "yield_count": 2, "xp": 8, "unlock_level": 1,
+		"sprite": "res://assets/sprites/crop_tomato.png",
+		"color": Color("#E35842"), "stalk_color": Color("#559148"),
+		"desc": "阳光晒得红扑扑，酸甜多汁最宜做卤"
 	},
 	"rice": {
 		"id": "rice", "name": "水稻", "icon": "稻", "grow_time": 22.0,
@@ -38,6 +56,20 @@ const CROPS: Dictionary = {
 		"sprite": "res://assets/sprites/crop_soybean.png",
 		"color": Color("#C8A858"), "stalk_color": Color("#5B8D47"),
 		"desc": "粒大油润，点浆做豆腐的上品"
+	},
+	"eggplant": {
+		"id": "eggplant", "name": "紫茄子", "icon": "紫", "grow_time": 28.0,
+		"seed_cost": 9, "sell_price": 22, "yield_count": 2, "xp": 13, "unlock_level": 2,
+		"sprite": "res://assets/sprites/crop_eggplant.png",
+		"color": Color("#6F4B8A"), "stalk_color": Color("#528546"),
+		"desc": "油亮紫润，红烧清蒸都绵软入味"
+	},
+	"chili": {
+		"id": "chili", "name": "朝天椒", "icon": "辣", "grow_time": 32.0,
+		"seed_cost": 11, "sell_price": 26, "yield_count": 2, "xp": 15, "unlock_level": 3,
+		"sprite": "res://assets/sprites/crop_chili.png",
+		"color": Color("#D93D32"), "stalk_color": Color("#4C8242"),
+		"desc": "火红鲜辣，农家川味菜的灵魂"
 	},
 	"sugarcane": {
 		"id": "sugarcane", "name": "甘蔗", "icon": "蔗", "grow_time": 34.0,
@@ -60,63 +92,111 @@ const WORKSHOPS: Dictionary = {
 	"mill": {
 		"id": "mill", "name": "石磨坊", "unlock_level": 1, "unlock_cost": 0,
 		"product_id": "flour", "product_name": "面粉",
+		"product_sprite": "res://assets/sprites/craft_flour.png",
 		"inputs": {"wheat": 2}, "duration": 12.0, "yield_count": 1, "sell_price": 20, "xp": 10,
 		"desc": "细细石磨，将小麦碾作雪白面粉"
 	},
 	"pickle": {
 		"id": "pickle", "name": "腌菜缸", "unlock_level": 2, "unlock_cost": 45,
 		"product_id": "pickle", "product_name": "酸白菜",
+		"product_sprite": "res://assets/sprites/craft_pickle.png",
 		"inputs": {"cabbage": 2}, "duration": 15.0, "yield_count": 1, "sell_price": 32, "xp": 13,
 		"desc": "山泉老卤腌制，酸香开胃"
 	},
 	"tofu": {
 		"id": "tofu", "name": "豆腐坊", "unlock_level": 2, "unlock_cost": 65,
 		"product_id": "tofu", "product_name": "嫩豆腐",
+		"product_sprite": "res://assets/sprites/craft_tofu.png",
 		"inputs": {"soybean": 2}, "duration": 18.0, "yield_count": 1, "sell_price": 52, "xp": 18,
 		"desc": "石膏慢点，入口如云朵般细嫩"
 	},
 	"sugar": {
 		"id": "sugar", "name": "制糖坊", "unlock_level": 3, "unlock_cost": 110,
 		"product_id": "brown_sugar", "product_name": "古法红糖",
+		"product_sprite": "res://assets/sprites/craft_brown_sugar.png",
 		"inputs": {"sugarcane": 2}, "duration": 22.0, "yield_count": 1, "sell_price": 72, "xp": 24,
 		"desc": "柴火慢熬甘蔗汁，焦甜暖胃"
 	}
 }
 
 const RECIPE_ORDER: Array[String] = [
-	"stir_fry_cabbage", "flatbread", "egg_fried_rice",
-	"mapo_tofu", "sweet_rice_cake", "peach_wine"
+	"stir_fry_cabbage", "radish_soup", "flatbread", "tomato_noodles",
+	"egg_fried_rice", "braised_eggplant", "mapo_tofu",
+	"pickled_radish", "spicy_tofu", "sweet_rice_cake",
+	"peach_wine", "feast_hotpot"
 ]
 const RECIPES: Dictionary = {
 	"stir_fry_cabbage": {
 		"id": "stir_fry_cabbage", "name": "清炒小白菜", "unlock_level": 1,
+		"sprite": "res://assets/sprites/dish_stir_fry_cabbage.png",
 		"inputs": {"cabbage": 2}, "sell_price": 30, "xp": 12,
 		"desc": "脆嫩翠绿，最家常的田园清香"
 	},
+	"radish_soup": {
+		"id": "radish_soup", "name": "清炖萝卜汤", "unlock_level": 1,
+		"sprite": "res://assets/sprites/dish_radish_soup.png",
+		"inputs": {"radish_veg": 2}, "sell_price": 32, "xp": 14,
+		"desc": "清甜暖胃，山中微凉时最宜来一碗"
+	},
 	"flatbread": {
 		"id": "flatbread", "name": "麦香葱油饼", "unlock_level": 1,
+		"sprite": "res://assets/sprites/dish_flatbread.png",
 		"inputs": {"flour": 1, "wheat": 1}, "sell_price": 38, "xp": 16,
 		"desc": "外酥里软，出锅香气飘半山"
 	},
+	"tomato_noodles": {
+		"id": "tomato_noodles", "name": "番茄打卤面", "unlock_level": 1,
+		"sprite": "res://assets/sprites/dish_tomato_noodles.png",
+		"inputs": {"flour": 1, "tomato": 2}, "sell_price": 48, "xp": 20,
+		"desc": "酸甜浓汤裹满手工面，鲜美开胃"
+	},
 	"egg_fried_rice": {
 		"id": "egg_fried_rice", "name": "田园菜炒饭", "unlock_level": 2,
+		"sprite": "res://assets/sprites/dish_egg_fried_rice.png",
 		"inputs": {"rice": 2, "cabbage": 1}, "sell_price": 56, "xp": 22,
 		"desc": "米粒金黄松散，萝萝最爱吃"
 	},
+	"braised_eggplant": {
+		"id": "braised_eggplant", "name": "红烧嫩茄子", "unlock_level": 2,
+		"sprite": "res://assets/sprites/dish_braised_eggplant.png",
+		"inputs": {"eggplant": 2, "soybean": 1}, "sell_price": 74, "xp": 28,
+		"desc": "酱香浓郁，绵软入口即化"
+	},
 	"mapo_tofu": {
 		"id": "mapo_tofu", "name": "山家酸菜豆腐", "unlock_level": 2,
+		"sprite": "res://assets/sprites/dish_mapo_tofu.png",
 		"inputs": {"tofu": 1, "pickle": 1}, "sell_price": 105, "xp": 34,
 		"desc": "鲜酸滚烫，配米饭能吃三大碗"
 	},
+	"pickled_radish": {
+		"id": "pickled_radish", "name": "糖醋脆萝卜", "unlock_level": 3,
+		"sprite": "res://assets/sprites/dish_pickled_radish.png",
+		"inputs": {"radish_veg": 2, "brown_sugar": 1}, "sell_price": 112, "xp": 36,
+		"desc": "爽脆酸甜，最受欢迎的佐餐小菜"
+	},
+	"spicy_tofu": {
+		"id": "spicy_tofu", "name": "川香麻辣豆腐", "unlock_level": 3,
+		"sprite": "res://assets/sprites/dish_spicy_tofu.png",
+		"inputs": {"tofu": 1, "chili": 2}, "sell_price": 122, "xp": 40,
+		"desc": "红油鲜辣嫩滑，干饭必备硬菜"
+	},
 	"sweet_rice_cake": {
 		"id": "sweet_rice_cake", "name": "红糖桂花糕", "unlock_level": 3,
+		"sprite": "res://assets/sprites/dish_sweet_rice_cake.png",
 		"inputs": {"rice": 2, "brown_sugar": 1}, "sell_price": 135, "xp": 44,
 		"desc": "软糯清甜，点缀秋日桂香"
 	},
 	"peach_wine": {
 		"id": "peach_wine", "name": "十里桃花酿", "unlock_level": 4,
+		"sprite": "res://assets/sprites/dish_peach_wine.png",
 		"inputs": {"peach": 2, "brown_sugar": 1}, "sell_price": 210, "xp": 68,
 		"desc": "萝萝山镇山佳酿，清冽回甘"
+	},
+	"feast_hotpot": {
+		"id": "feast_hotpot", "name": "桃源全家福煲", "unlock_level": 4,
+		"sprite": "res://assets/sprites/dish_feast_hotpot.png",
+		"inputs": {"tofu": 1, "eggplant": 1, "cabbage": 1, "tomato": 1, "chili": 1}, "sell_price": 235, "xp": 78,
+		"desc": "满锅鲜蔬慢煨，集一山烟火至味"
 	}
 }
 
@@ -176,7 +256,7 @@ const RADISHES: Array[Dictionary] = [
 		"lines": [
 			"灶火旺旺的，快来做道拿手好菜吧！",
 			"闻到香味了吗？那是桃源的烟火气~",
-			"山下的客人都惦记咱们的葱油饼呢~"
+			"番茄打卤面和葱油饼，客人都夸香~"
 		]
 	},
 	{
@@ -185,7 +265,7 @@ const RADISHES: Array[Dictionary] = [
 		"sprite": "res://assets/sprites/radish_chanzui.png",
 		"perk": "山门食客点菜赏金 +10%",
 		"lines": [
-			"咕噜咕噜…桂花糕什么时候出锅呀？",
+			"咕噜咕噜…桂花糕和全家福煲做好了吗？",
 			"我只是帮忙闻一闻香不香，才没偷吃！",
 			"听说桃花酿甜甜的，能尝一小滴吗？"
 		]
@@ -252,15 +332,15 @@ const LEVEL_REWARDS: Array[int] = [0, 40, 70, 110, 160, 220, 300, 420]
 static func get_item_meta(item_id: String) -> Dictionary:
 	if CROPS.has(item_id):
 		var c: Dictionary = CROPS[item_id]
-		return {"id": item_id, "name": c["name"], "category": "crop", "sell_price": c["sell_price"]}
+		return {"id": item_id, "name": c["name"], "category": "crop", "sell_price": c["sell_price"], "sprite": c["sprite"]}
 	for wid in WORKSHOP_ORDER:
 		var w: Dictionary = WORKSHOPS[wid]
 		if w["product_id"] == item_id:
-			return {"id": item_id, "name": w["product_name"], "category": "craft", "sell_price": w["sell_price"]}
+			return {"id": item_id, "name": w["product_name"], "category": "craft", "sell_price": w["sell_price"], "sprite": w["product_sprite"]}
 	if RECIPES.has(item_id):
 		var r: Dictionary = RECIPES[item_id]
-		return {"id": item_id, "name": r["name"], "category": "dish", "sell_price": r["sell_price"]}
-	return {"id": item_id, "name": item_id, "category": "other", "sell_price": 5}
+		return {"id": item_id, "name": r["name"], "category": "dish", "sell_price": r["sell_price"], "sprite": r["sprite"]}
+	return {"id": item_id, "name": item_id, "category": "other", "sell_price": 5, "sprite": ""}
 
 static func get_radish_def(radish_id: String) -> Dictionary:
 	for r in RADISHES:
