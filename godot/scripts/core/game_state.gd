@@ -44,7 +44,7 @@ static func create_initial(seed_val: int = 884217) -> GameState:
 	s.day_count = 1
 	s.elapsed_sec = 0.0
 	s.last_saved_unix = Time.get_unix_time_from_system()
-	s.inventory = {"wheat": 4, "cabbage": 2}
+	s.inventory = {"wheat": 4, "cabbage": 2, "radish_veg": 2, "tomato": 2}
 	s.decorations = [
 		{"id": "dec_init_1", "type": "peach_tree", "col": 1, "row": 1},
 		{"id": "dec_init_2", "type": "stone_lantern", "col": 4, "row": 2}

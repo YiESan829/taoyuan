@@ -20,6 +20,7 @@ func _init() -> void:
 	test_orders_guest_and_comfort()
 	test_move_decoration_and_radish_perks()
 	test_goals_and_serialization()
+	test_expanded_veggies_dishes_and_assets()
 
 	print("Godot 4.8 Headless Engine Tests: %d passed, %d failed" % [passed, failures])
 	quit(0 if failures == 0 else 1)
@@ -135,3 +136,31 @@ func test_goals_and_serialization() -> void:
 
 	var corrupt := GameState.from_json_string("{bad json")
 	assert_true(not bool(corrupt["recovered"]), "corrupt JSON safely falls back")
+
+func test_expanded_veggies_dishes_and_assets() -> void:
+	assert_eq(GameData.CROP_ORDER.size(), 10, "10 crops available")
+	assert_eq(GameData.RECIPE_ORDER.size(), 12, "12 dishes available")
+
+	# Verify every crop, workshop product, dish, decoration, and radish sprite exists
+	for cid in GameData.CROP_ORDER:
+		assert_true(ResourceLoader.exists(GameData.CROPS[cid]["sprite"]), "crop sprite exists: " + cid)
+	for wid in GameData.WORKSHOP_ORDER:
+		assert_true(ResourceLoader.exists(GameData.WORKSHOPS[wid]["product_sprite"]), "craft sprite exists: " + wid)
+	for rid in GameData.RECIPE_ORDER:
+		assert_true(ResourceLoader.exists(GameData.RECIPES[rid]["sprite"]), "dish sprite exists: " + rid)
+	for did in GameData.DECORATION_ORDER:
+		assert_true(ResourceLoader.exists(GameData.DECORATIONS[did]["sprite"]), "deco sprite exists: " + did)
+	for r in GameData.RADISHES:
+		assert_true(ResourceLoader.exists(r["sprite"]), "radish sprite exists: " + r["id"])
+
+	# Verify new Level 1 veggies and dishes can be planted and cooked
+	var s := GameState.create_initial(2026)
+	assert_true(bool(s.plant_plot(3, "radish_veg")["ok"]), "plant white radish")
+	assert_true(bool(s.plant_plot(4, "tomato")["ok"]), "plant red tomato")
+	assert_true(bool(s.cook_dish("radish_soup")["ok"]), "cook radish soup with starter radishes")
+
+	# Verify high-level feast hotpot with all new veggies
+	s.level = 4
+	s.inventory = {"tofu": 1, "eggplant": 1, "cabbage": 1, "tomato": 1, "chili": 1}
+	assert_true(bool(s.cook_dish("feast_hotpot")["ok"]), "cook feast hotpot")
+	assert_true(int(s.inventory.get("feast_hotpot", 0)) >= 1, "feast hotpot added to inventory")
